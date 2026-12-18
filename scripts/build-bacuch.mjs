@@ -1,7 +1,7 @@
+import {buildHouse} from './build-house-ui.mjs'
 import {execFileSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {build} from 'esbuild'
 import {EALDHOLT_VILLAGE_POPULATION} from '../shared/legacy/aethelgard/characters/village-population.ts'
 import {planCrowdProps} from '../shared/legacy/aethelgard/characters/crowd-presentation.ts'
 import {cast} from '../main game/src/bacuch/market.mjs'
@@ -25,9 +25,10 @@ mkdirSync(out,{recursive:true})
 for (const name of ['assets','bake','book','fonts','icons','LICENSE','CREDITS.md','THIRD_PARTY_NOTICES.md','manifest.webmanifest'])
   cpSync(source+'/'+name,out+'/'+name,{recursive:true})
 const html = readFileSync(source+'/ealdholt.html','utf8')
+  .replace('SK.clock = { get time()', 'SK.clock = { observe(hour){clock=hour}, get time()')
 writeFileSync(out+'/index.html',html.replace(/<title>.*?<\/title>/,'<title>House Ealdholt · My Legacy</title>')
   .replace('<p class="sub">Bacúch</p>','<p class="sub">House Ealdholt · Bacúch</p>')
-  .replace('</body>','<script type="module" src="./market.js"></script></body>'))
+  .replace('</body>','<div id="root"></div><link rel="stylesheet" href="./house.css"><script type="module" src="./house.js"></script></body>'))
 const crowd = 'main game/public/assets/legacy/environment/aethelgard/characters/crowd-v1'
 for (const folder of ['', 'clips/']) {
   for (const name of ['SOURCES.md','CC0-1.0.txt','provenance.json',...(folder ? ['CC-BY-4.0.txt'] : [])])
@@ -61,7 +62,7 @@ cpSync('third_party/copper-acorn',out+'/copper-acorn',{recursive:true})
 cpSync(source+'/tools/trees/LICENSE-ProcThreeTree.txt',out+'/LICENSE-ProcThreeTree.txt')
 cpSync('LICENSE',out+'/House-Ealdholt-LICENSE')
 cpSync('main game/node_modules/three/LICENSE',out+'/Three-LICENSE')
-await build({entryPoints:['main game/src/bacuch/main.mjs'],bundle:true,format:'esm',outfile:out+'/market.js'})
+await buildHouse(out)
 
 // Display names for the pinned building keys. Larger houses have shared entrances.
 const homes = {

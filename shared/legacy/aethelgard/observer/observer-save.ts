@@ -46,6 +46,7 @@ export interface ObserverSave {
   readonly buildingEmergency?:VillagePopulationEmergencyCheckpointRestore;
   readonly localRebuildOrders?:BuildingLocalRebuildOrdersRestore;
   readonly market?:MarketRestore;
+  readonly bacuchCargo?:string;
   readonly nearClaims?:NearClaimsRestore;
 }
 
@@ -92,6 +93,7 @@ export function parseObserverSave(json: string | null,worldKey?:string): Observe
     ...(Object.prototype.hasOwnProperty.call(r,'buildingFire')?{buildingFire:restoreBuildingConflagration(r.buildingFire,worldKey)}:{}),
     ...(Object.prototype.hasOwnProperty.call(r,'buildingEmergency')?{buildingEmergency:restoreVillagePopulationEmergencyCheckpoint(r.buildingEmergency,worldKey)}:{}),
     ...(Object.prototype.hasOwnProperty.call(r,'localRebuildOrders')?{localRebuildOrders:restoreBuildingLocalRebuildOrders(r.localRebuildOrders,worldKey)}:{}),
+    ...(typeof r.bacuchCargo==='string'?{bacuchCargo:r.bacuchCargo}:{}),
     ...(Object.prototype.hasOwnProperty.call(r,'market')?{market:restoreMarket(r.market)}:{}),
     ...(Object.prototype.hasOwnProperty.call(r,'nearClaims')?{nearClaims:restoreNearClaims(r.nearClaims)}:{})
   };
@@ -106,6 +108,7 @@ export function serializeObserverSave(save: ObserverSave): string {
     ...(save.buildingFire!==undefined?{buildingFire:serializeBuildingConflagrationRestore(save.buildingFire)}:{}),
     ...(save.buildingEmergency!==undefined?{buildingEmergency:serializeVillagePopulationEmergencyCheckpointRestore(save.buildingEmergency)}:{}),
     ...(save.localRebuildOrders!==undefined?{localRebuildOrders:serializeBuildingLocalRebuildOrdersRestore(save.localRebuildOrders)}:{}),
+    ...(save.bacuchCargo!==undefined?{bacuchCargo:save.bacuchCargo}:{}),
     ...(save.market!==undefined?{market:save.market.status==='valid'?parseMarket(save.market.state):save.market.raw}:{}),
     ...(save.nearClaims!==undefined?{nearClaims:save.nearClaims.status==='valid'?save.nearClaims.ids:save.nearClaims.raw}:{}) });
 }

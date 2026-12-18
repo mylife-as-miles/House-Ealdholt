@@ -143,3 +143,31 @@ test('Interrupted trip releases its stock without charging either household',()=
   assert.deepEqual(e.snapshot(),before)
   assert.ok(e.make(find('master-weaver')))
 })
+
+test('Player and carriers use the same original observer save across reloads',async()=>{
+  const {parseObserverSave,serializeObserverSave}=await import('../../../shared/legacy/aethelgard/observer/observer-save.ts')
+  const {applyPracticeMarketAction}=await import('../../../shared/legacy/aethelgard/observer/market-village.ts')
+  const key='house-view-test'
+  let save=parseObserverSave(null,key)
+  const observer=()=>({
+    practiceMarket:()=>({state:save.market?.state,cargo:save.bacuchCargo}),
+    settlePracticeMarket(state,cargo){
+      save={...save,market:{status:'valid',state},bacuchCargo:cargo}
+      return true
+    }
+  })
+  const e=openEconomy(actors,null,observer)
+  const result=applyPracticeMarketAction(save,key,'gather')
+  assert.ok(result.ok)
+  save=result.save
+  e.present([],0)
+  assert.equal(e.snapshot().market.timber,2)
+  assert.ok(e.make(find('smithy-spinner')))
+  assert.ok(e.sell(find('baker'),find('healer')))
+  save=parseObserverSave(serializeObserverSave(save),key)
+  const restored=openEconomy(actors,null,observer)
+  restored.present([],0)
+  assert.deepEqual(restored.snapshot(),e.snapshot())
+  assert.equal(save.market.state.bakeryBread,7)
+  assert.equal(save.market.state.timber,2)
+})

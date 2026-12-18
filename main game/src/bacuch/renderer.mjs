@@ -125,7 +125,7 @@ function resident(upload,actor,scene,animations,index,equip,carry) {
     }}
 }
 
-export async function install(sk,game,cast,economy,refresh) {
+export async function install(sk,game,cast,economy,refresh,speed,activity) {
   const loader=new GLTFLoader(), files=new Map()
   function load(path) {
     if (!files.has(path)) files.set(path,loader.loadAsync(path))
@@ -140,14 +140,22 @@ export async function install(sk,game,cast,economy,refresh) {
   const people=assets.map(([body,library],i)=>resident(prepare,cast[i],body.scene,library.animations,i,kits[i],carry))
   const surface=new sk.Program(gl,vertex,sk.GLSL_PLATES_LIVE+fragment,'Ealdholt clothing')
   const shadow=new sk.Program(gl,vertex,'void main(){}','Ealdholt shadows')
-  let lastFrame,lastTime
+  let lastFrame,lastTime,simulationTime=0
   function render(frame,vp,program) {
     if(lastFrame!==frame) {
       lastFrame=frame
       const elapsed=frame.time-lastTime
       lastTime=frame.time
-      const dt=elapsed>0 && elapsed<=4 ? elapsed : frame.dt
-      const states=villageFrame(cast,sk.clock.time,frame.time,sk,s=>economy.present(s,dt))
+      const dt=(elapsed>0 && elapsed<=4 ? elapsed : frame.dt)*speed()
+      simulationTime+=dt
+      const states=villageFrame(cast,sk.clock.time,simulationTime,sk,s=>{
+        for(const a of cast) {
+          const action=activity(a)
+          if(action==='away'||action==='shelter')s[a.index]=null
+          if(action==='defend')s[a.index]={position:a.stop,yaw:0,clip:'idle',alarm:true}
+        }
+        economy.present(s,dt)
+      })
       people.forEach((person,i)=>person.update({dt},sk,states[i]))
       economy.tick(people,sk.clock.time,dt)
       refresh()
@@ -174,8 +182,8 @@ export async function install(sk,game,cast,economy,refresh) {
     gl.bindTexture(gl.TEXTURE_2D,null)
     gl.enable(gl.CULL_FACE)
   }
-  game.engine.addCustom({name:'Ealdholt',plates:true,castShadow:true,sways:true,
+  const layer=game.engine.addCustom({name:'Ealdholt',plates:true,castShadow:true,sways:true,
     draw:frame=>render(frame,frame.viewProj,surface),
     drawShadow:(frame,vp)=>render(frame,vp,shadow)})
-  return people
+  return {people,dispose(){const list=game.engine.customs,i=list.indexOf(layer);if(i>=0)list.splice(i,1)}}
 }

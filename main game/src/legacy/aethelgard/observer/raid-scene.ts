@@ -116,7 +116,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function createRaidScene(model: Object3D, camera: Camera, sourceSites?: readonly SourceRaidSite[], borrowedFire?: ReturnType<typeof createProceduralFireRuntime>) {
+export function createRaidScene(model: Object3D, camera: Camera, sourceSites?: readonly SourceRaidSite[], borrowedFire?: ReturnType<typeof createProceduralFireRuntime>, groundHeight?: (x:number,z:number)=>number) {
   const fireRuntime=borrowedFire??createProceduralFireRuntime();
   const group = new Group(); group.name = "Ealdholt bandit raid"; model.add(group);
   const torches = billboards(TORCHES, TORCH_FRAGMENT, {}, NormalBlending, fireRuntime.uniforms);
@@ -178,7 +178,7 @@ export function createRaidScene(model: Object3D, camera: Camera, sourceSites?: r
     model.updateWorldMatrix(true, true);
     for (let i = 0; i <= 12; i++) {
       const t = i / 12, point = start.clone().lerp(end, t);
-      let y = end.y;
+      let y = groundHeight?.(point.x,point.z) ?? end.y;
       if (terrain.length) {
         const from = point.clone().setY(end.y + 120).applyMatrix4(model.matrixWorld);
         ray.set(from, down); ray.far = 400;

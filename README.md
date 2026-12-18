@@ -14,29 +14,33 @@ npm run build
 npm run preview
 ```
 
-Open the printed URL in Chromium. Try `/?profil=medium&hour=day` to keep the afternoon light while the market animations run. The valley can take several minutes to load on a software renderer. Residents arrive once the world is ready. Use **1** for the square, **2** for a close view of the exchange, **3** for cloth, **R** to cycle through the residents outdoors, **H** to hide the controls, and **WASD** to walk. With no hour parameter the day progresses automatically.
+Open the printed URL in Chromium. The first load can take several minutes with software WebGL. My Legacy opens directly on House Ealdholt. Select **Views** to see the village or market square, **Watch** to follow a resident, **Market** to trade, **Houses** for relations and **Camera** to orbit. Expand the Chronicle to read recent events. Use the time and sky controls in the observer panel. Escape closes the current drawer or pauses the visit.
 
-The other views show the well (4), smithy (5), reeve hall (6), mill (7), church (8) and valley (9). Open `/directory.html` on the same server to search the roster and trace a route between a home and a daytime destination. The directory also works as a standalone HTML file.
+The build starts from `main game/src/house-main.tsx`. The Bacúch build substitutes its renderer for the original desktop village view at bundle time. The inherited session, glass buttons, observer HUD, loading screen, raid logic, village clock and save owners come from My Legacy. The valley supplies the landscape, buildings, light, weather rendering and camera. The installation of Elderbloom remains optional for the separate original build below.
+
+Open `/directory.html` on the same server to search the roster and trace a route between a home and a daytime destination.
 
 ## Daily life
 
-The original roster supplies identities, family ties, roles, body models and motions. Three.js animates 96 crowd rigs and the four multi-part smithy characters. Bacúch draws them through its material and shadow passes. The village clock starts staggered departures between 07:00 and 08:00. Residents walk to their assigned destinations, perform role animations, talk and take short walks. They return between 17:00 and 18:00 plus travel time. A fixed hour freezes the commute clock.
+The original roster supplies identities, family ties, roles, body models and motions. Three.js animates 96 crowd rigs and the four multi-part smithy characters. Bacúch draws them through its material and shadow passes. The village clock starts staggered departures between 07:00 and 08:00. Residents walk to their assigned destinations, perform role animations, talk and take short walks. They return between 17:00 and 18:00 plus travel time.
 
 The 25 families use 20 buildings, including the mill, guardhouse and smithy. Five entrances serve two households apiece. The assignments and footpaths in `main game/src/bacuch/sites.json` are keyed by resident ID. Each path starts near its building door and ends at an individual work, care or play position. The routes were computed on a half-metre grid from the pinned terrain, river, slope and collision queries with lower costs along roads. Retest them if the world changes. A local separation pass handles pedestrians crossing one another.
 
-This branch simulates outdoor life. Homes are represented by entrances. Residents leave the scene indoors. The Bacúch schedule is independent of the legacy save system and building emergencies. Existing saves remain untouched.
+This branch simulates outdoor life. Homes are represented by entrances. Residents leave the scene indoors. My Legacy drives the resident records, routines and observer history. The physical actors use Bacúch commute and trade routes. A resident’s outdoor work pose can differ from the scheduled activity in Watch.
+
+Bacúch interior plans supply bounds for the original raid and fire simulation. This adapter has no certified local bucket or repair stations and no individually removable building parts. Local firefighting, physical collapse and local rebuilding remain incomplete. Elderbloom source bindings are never reassigned by proximity. Use a separate browser origin for testing a different building catalogue.
 
 ## Tools and local market
 
-Press **B** or select **Market** to open the trade book, supplies and household wallets. **R** visits residents. The browser stores this local market under `house-ealdholt.bacuch.market.v1`. The ledger is separate from Crownfall saves and makes no wallet calls. Use one active tab per village. The build includes the Copper Acorn notices for the pricing code.
+Choose **Market** and **Local market**. Physical trades, production and player actions use the original observer’s practice-market wallet, stock and household balances. Cargo is saved with that same record. The former standalone demo key is left untouched. Use one active tab per village. The build includes the Copper Acorn notices for the pricing code.
 
-The original My Legacy practice market supplies the price curve, timber and bread stalls, player inventory, energy, forest, 25 household wallets and daily settlement. The automatic day changes with the village clock. A fixed hour still allows activity but freezes the daily reset. The timber donation button adds to local reserves only. It does not start a building repair.
+The original My Legacy practice market supplies the price curve, timber and bread stalls, player inventory, energy, forest, 25 household wallets and daily settlement. The automatic day changes with the village clock. The timber donation button adds to local reserves only. It does not start a building repair.
 
 The Bacúch adaptation adds the following rules.
 
 - Workers use the published equipment for their selected motion. The 96 crowd actors share prop kits. The four smithy actors use their own tools and workstation files. Some motions, including prayer and play, need no prop.
 - An equipped worker earns output after at least four seconds and one work cycle. A worker can produce up to four batches per market day. The woodcutter receives two coins for two timber. The bakery buys fuel at the current quote and produces two loaves. The miller buys grain, the weaver buys yarn, and the smith and sawyers buy timber. Other crafts are single-stage production.
-- Between 7 and 17, the baker and producers take turns carrying bread and craft goods from their workplaces to the square. A buyer aged 16 or older from another household brings the quoted coins. The closest available buyers get priority. Press **2** to watch the meeting point and **B** to see who is on the way.
+- Between 7 and 17, the baker and producers take turns carrying bread and craft goods from their workplaces to the square. A buyer aged 16 or older from another household brings the quoted coins. The closest available buyers get priority. Select **Views** and **Market square** to watch the meeting point.
 - Both residents reach out and swap cargo. At contact the buyer pays the bakery for a meal or the producer for the reserved item. If payment fails, each keeps their own cargo. They walk back to their workplaces. Reloading retains settled sales and cancels unfinished trips. Craft bundles share wrapping models. Production inputs and the nightly bread round still settle through the ledger.
 - A household can buy one additional daytime meal and one consignment per day. At midnight, the original market handles its separate daily bread round, wages, regrowth and demand decay. Purchased craft goods leave the ledger then. Unpurchased goods remain in stock.
 

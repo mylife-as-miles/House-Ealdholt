@@ -230,6 +230,17 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
     if (!view) return;
     const now = () => performance.now();
     const link: VillageObserverLink = {
+      practiceMarket(){
+        const {market,bacuchCargo}=disasterSaved.current;
+        if(recoveryStatus.current!=='ready'||saveFailedRef.current||market?.status==='invalid')return null;
+        return {state:market?.state,cargo:bacuchCargo};
+      },
+      settlePracticeMarket(state,cargo){
+        if(recoveryStatus.current!=='ready'||saveFailedRef.current)return false;
+        const next:ObserverSave={...currentSave(),market:{status:'valid',state},bacuchCargo:cargo};
+        if(!writeOwnedSave(next)){saveFailedRef.current=true;setSaveFailed(true);return false;}
+        disasterSaved.current=next;setDisasterState(next);return true;
+      },
       simulatedMilliseconds(store) {
         storeMilliseconds.current = store;
         clock.current ??= startObserverClock(store, saved.offsetMilliseconds, now(), speedRef.current);
@@ -315,7 +326,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
           saveFailedRef.current=false;setSaveFailed(false);
           compositeCommitted=true;
           if(projected.snapshot)projectedPopulation.current=projected.snapshot;
-          next=projected.sample;
+          next=projected.sample && view.placeResidents ? view.placeResidents(projected.sample) : projected.sample;
           result={...projected,chronicle:createVillageChronicle(projected.save),residents:null,realmEvents:projected.realmEvents};
         }else{
           if(canonical||beforeSave.buildingFire){recoveryStatus.current='waiting-source';setRecovery({status:'waiting-source',error:'Waiting for the saved building source.',pending:0});return false;}
@@ -323,7 +334,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
           result=advanceObserverRaidRecovery(beforeSave,{worldKey,profile:sites[0]?.buildingBinding?.profile??'desktop',population:EALDHOLT_VILLAGE_POPULATION,
             targetMinute:next.time.absoluteWorldMinute,pendingPopulationMilliseconds:next.observation?.pendingMilliseconds??next.time.deferredMilliseconds,sites,chronicle:chronicleRef.current!});
         }
-      }catch{recoveryStatus.current='blocked';setRecovery({status:'blocked',error:'Village recovery is held; the existing record is preserved.',pending:0});return false;}
+      }catch(error){console.error(error);recoveryStatus.current='blocked';setRecovery({status:'blocked',error:'Village recovery is held; the existing record is preserved.',pending:0});return false;}
       if(!next){recoveryStatus.current=result.status;setRecovery({status:result.status,error:result.error,pending:result.pendingMinutes});return false;}
       const at=next.time.absoluteWorldMinute;minute.current=at;
       if(clock.current){const observed=next.observation?.completedMilliseconds??observedMilliseconds(clock.current,now());
@@ -359,6 +370,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
       let openers = 0;
       for (const line of voiced.lines) show(line, next, line.replyTo ? 1500 + openers * 450 : openers++ * 450);
       setRealm(realmRef.current);
+      view.showActivities?.(residents);
       setSample(next); setShown(residents);
       if (followRef.current) setFollowAvailability(view.residentAvailability(followRef.current));
       if (++polls % SAVE_EVERY_POLLS === 0&&!compositeCommitted) persist();

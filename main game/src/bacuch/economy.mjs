@@ -15,16 +15,35 @@ export const recipes={
   work_grind_herbs:['remedies',null,3],work_stitch_leather:['leather',null,4]
 }
 const key='house-ealdholt.bacuch.market.v1'
-export function openEconomy(cast,storage) {
-  let market=createMarket(), goods=[], events=[], limits={}, warning=storage?'':'Session only'
+export function openEconomy(cast,storage,observer) {
+  let market=createMarket(), goods=[], events=[], limits={}, warning=storage||observer?'':'Session only'
   const actors=new Map(cast.map(a=>[a.person.id,a]))
   const family=a=>market.households.find(h=>h.id===a.person.householdId)
   const wallet=id=>family(actors.get(id))
   function snapshot(){return {market,goods,events,limits}}
-  try {
-    const raw=storage?.getItem(key)
-    if(raw) {
-      const data=JSON.parse(raw)
+  let saved,initialized=false,blocked=false
+  // Pull the practice market only on changes. Never mutate the observer's
+  // state in place. Player actions and handoffs share its guarded save.
+  function sync(){
+    if(!observer)return true
+    const record=observer()?.practiceMarket()
+    if(!record||blocked)return false
+    if(initialized&&saved===record.state)return true
+    try {
+      const next=record.state?parseMarket(record.state):createMarket()
+      if(!initialized&&record.cargo) {
+        const data=JSON.parse(record.cargo)
+        restore({...data,market:next})
+        if(data.day!==next.day){limits={};goods=goods.filter(g=>!g.bought)}
+      }
+      if(market.day!==next.day){
+        limits={};goods=goods.filter(g=>!g.bought);job=null
+      }
+      market=next;saved=record.state;initialized=true
+      return true
+    }catch{blocked=true;warning='Invalid village inventory';return false}
+  }
+  function restore(data){
       const parsed=parseMarket(data.market)
       if(!Array.isArray(data.goods)||data.goods.length>500||
         data.goods.some(g=>!actors.has(g.owner)||!Number.isInteger(g.price)||g.price<1||g.price>20||typeof g.name!=='string')||
@@ -33,11 +52,23 @@ export function openEconomy(cast,storage) {
         throw Error('Invalid ledger')
       ;({goods,events,limits}=data)
       market=parsed
-    }
+  }
+  try {
+    const raw=storage?.getItem(key)
+    if(raw)restore(JSON.parse(raw))
   } catch {storage=null;warning='Save unavailable · session only'}
   function record(text) {
     events.unshift(text)
     events.length=Math.min(40,events.length)
+    if(observer){
+      const state=parseMarket(market)
+      if(!observer()?.settlePracticeMarket(state,JSON.stringify({goods,events,limits,day:market.day}))){
+        blocked=true;warning='Village save unavailable'
+        if(saved)market=parseMarket(saved)
+        return false
+      }
+      saved=state
+    }
     try {storage?.setItem(key,JSON.stringify(snapshot()))}
     catch {warning='Save unavailable · session only'}
     return true
@@ -149,7 +180,7 @@ export function openEconomy(cast,storage) {
     .sort((a,b)=>Number(b.person.id==='ealdholt-baker')-Number(a.person.id==='ealdholt-baker')||near(a)-near(b))
   const buyers=cast.filter(a=>a.person.ageYears>=16).sort((a,b)=>near(a)-near(b))
   function present(states,dt) {
-    if(!job) return
+    if(!sync()||!job) return
     const {seller,buyer,offer}=job
     if(!states[seller.index]||!states[buyer.index]||
       advance(job,states,dt,()=>sell(seller,buyer,offer))) job=null
@@ -157,7 +188,7 @@ export function openEconomy(cast,storage) {
   function dispatch(people) {
     const ready=a=>{
       const s=people[a.index]?.state
-      return s&&!s.delivery&&s.clip!==a.walk&&Math.hypot(s.position[0]-a.stop[0],s.position[1]-a.stop[1])<.8
+      return s&&!s.alarm&&!s.delivery&&s.clip!==a.walk&&Math.hypot(s.position[0]-a.stop[0],s.position[1]-a.stop[1])<.8
     }
     for(let n=0;n<sellers.length;n++) {
       const seller=sellers[cursor]
@@ -174,8 +205,10 @@ export function openEconomy(cast,storage) {
   }
   let lastHour,elapsed=0
   function tick(people,hour,dt) {
+    if(!sync())return
     if(lastHour>23.9 && hour<.1 && (hour+24-lastHour)<.05) act('next-day')
     lastHour=hour
+    if(dt===0)return
     for(const a of cast) {
       const p=people[a.index]
       if(p?.completed && p.state?.clip===a.task && p.tools.length) make(a)

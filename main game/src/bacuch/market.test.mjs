@@ -76,3 +76,20 @@ test('Pedestrians keep space on shared routes without moving the sites',()=>{
   }
   assert.equal(JSON.stringify(people.map(a=>a.path)),before)
 })
+
+test('The My Legacy runtime can resolve Bacúch homes and market journeys',async()=>{
+  const {villageSite}=await import('./site.mjs')
+  const {createVillagePopulationStore}=await import('../../../shared/legacy/aethelgard/characters/village-population-store.ts')
+  const {sampleVillagePopulationRuntime}=await import('../../../shared/legacy/aethelgard/characters/village-population-runtime.ts')
+  const {resolveVillageSitePath}=await import('../../../shared/legacy/aethelgard/characters/village-site.ts')
+  const site=villageSite(people,()=>0,'2'.repeat(64))
+  const store=createVillagePopulationStore({entryIdentity:'bacuch-test',storage:null,at:()=>1000})
+  store.attachSite(site)
+  const sample=sampleVillagePopulationRuntime(store.advance(),site)
+  assert.equal(sample.missingHomeBindings,0)
+  for(const {person} of people) {
+    const path=resolveVillageSitePath(site,person.homePlaceId,'village-courtyard',person.id)
+    assert.ok(path?.lengthMetres>0,person.label)
+  }
+  store.dispose()
+})

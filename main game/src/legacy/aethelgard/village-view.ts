@@ -135,6 +135,9 @@ import{createBankMaterialDrawDiagnostics}from'../../../../shared/legacy/aethelga
 import { createVillageDiagnosticsReporter, createVillageFrameGuard, villageFrameInterval, villageFrameLimit, VILLAGE_CAMERA_SETTLE_MS } from './village-frame';
 
 export interface EaldholtVillageView {
+  readonly viewLabels?:Partial<Record<EaldholtViewId,string>>;
+  showActivities?(residents:readonly import('../../../../shared/legacy/aethelgard/observer/village-chronicle').ChronicleResident[]):void;
+  placeResidents?(sample:VillagePopulationSample):VillagePopulationSample|null;
   setActive(active: boolean): void;
   setInteractive(interactive: boolean): void;
   setReducedMotion(reduced: boolean): void;
@@ -169,6 +172,8 @@ export interface EaldholtVillageView {
 
 /** What the observer (shared/legacy/aethelgard/observer) lends the view: the observed clock and the sky it commands. */
 export interface VillageObserverLink {
+  practiceMarket?(): {state:import('../../../../shared/legacy/aethelgard/observer/market-economy').MarketState|undefined;cargo?:string}|null;
+  settlePracticeMarket?(state:import('../../../../shared/legacy/aethelgard/observer/market-economy').MarketState,cargo:string):boolean;
   simulatedMilliseconds(storeMilliseconds: number): number;
   override(absoluteMinute?: number): WorldEnvironmentOverride | undefined;
   speed?(): number;

@@ -1,0 +1,8 @@
+/* Keep the upstream loader and controls available to the engine only. */
+body > :not(#root) { visibility:hidden !important; pointer-events:none !important }
+#root { position:fixed; inset:0; z-index:2147483000; visibility:visible; pointer-events:auto; cursor:auto }
+#root canvas#view { position:absolute; inset:0; visibility:visible; pointer-events:auto; width:100%; height:100% }
+/* Keep the original dock clickable below tall observer drawers. */
+#root .ealdholt-preview .obs-panel { max-height:calc(100% - 216px) }
+@media (max-width:1500px) { #root .obs-keys { display:none } }
+@media (max-height:560px) { #root .ealdholt-preview .obs-panel { max-height:calc(100% - 154px) } }
