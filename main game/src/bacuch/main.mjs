@@ -3,7 +3,7 @@ import {createResponse} from './response.mjs'
 import {destruction} from './destruction.mjs'
 import {flightLayer} from './flight.mjs'
 import {createPopulationRaidRoster} from '../../../shared/legacy/aethelgard/observer/bandit-raid.ts'
-import {villageSite,houseCatalogue} from './site.mjs'
+import {adoptGuardhouse,villageSite,houseCatalogue} from './site.mjs'
 import {raidLayer} from './raid.mjs'
 import {openEconomy} from './economy.mjs'
 import {cast} from './market.mjs'
@@ -65,10 +65,24 @@ export function createEaldholtVillageView(options) {
     following=id
     const p=position(id)
     if(!p)return false
-    const [x,y,z]=point(p),a=people[index.get(id)].state.yaw+1.02
-    const eye=[x+3.4*Math.sin(a),y+1.62,z+3.4*Math.cos(a)]
-    sk.colliders.resolve(eye,.26,0,y)
-    look(eye,[x,y+1,z],43)
+    const [x,y,z]=point(p),state=people[index.get(id)].state
+    // A builder or a bucket carrier faces the wall. Start from the street
+    // side, then check the entire sightline so a clear endpoint behind a
+    // wall cannot put the camera inside the building.
+    const angles=state.contact?[2.15,-2.15,Math.PI,1.58,-1.58]:[1.02,-1.02,2.15,-2.15,Math.PI]
+    let eye,best=0
+    for(const offset of angles){
+      const a=state.yaw+offset
+      for(let i=1;i<=10;i++){
+        const r=.34*i,u=x+r*Math.sin(a),v=z+r*Math.cos(a)
+        const test=[u,y+1.62,v]
+        sk.colliders.resolve(test,.26,0,y)
+        if(Math.hypot(test[0]-u,test[2]-v)>.03||sk.land.height(u,v)>y+1.25)break
+        if(i>best){eye=test;best=i}
+      }
+      if(best===10)break
+    }
+    look(eye??[x,y+3,z+.5],[x,y+1,z],43)
     return true
   }
   function animate(){
@@ -152,7 +166,7 @@ export function createEaldholtVillageView(options) {
       flight=flightLayer(sk,game,raid.scene,source.buildings,people,(...args)=>{following=null;look(...args)},()=>target)
       damage=destruction(sk,game,source.buildings)
       const work=createResponse(sk,actors,source.buildings)
-      response={...work,label:b=>homes[b.buildingId]??b.buildingId,publish(save,minute){
+      response={...work,adopt:save=>adoptGuardhouse(save,source.buildings),label:b=>homes[b.buildingId]??b.buildingId,publish(save,minute){
         crew=work.jobs(save,minute)
         for(const job of crew.values())job.poseTime=minute*4
         fireRows=save.buildingFire?.state.buildings
@@ -201,8 +215,10 @@ export function createEaldholtVillageView(options) {
       following=null
       const door=actors.find(a=>a.home===binding.buildingId).path[0]
       const length=Math.hypot(door[0]-x,door[1]-z)||1
-      const d=length+9
-      look(point([x+d*(door[0]-x)/length,z+d*(door[1]-z)/length],7),point([x,z],2),52)
+      const height=building.bounds.max[1]-building.position[1]
+      const d=Math.max(length+9,height*1.9)
+      const eye=point([x+d*(door[0]-x)/length,z+d*(door[1]-z)/length],Math.max(7,height))
+      look(eye,point([x,z],height*.45),52)
       return true
     },
     residentAvailability(id){

@@ -1,3 +1,4 @@
+import {createBuildingConflagration,parseBuildingConflagration,matchesBuildingConflagrationCatalogue} from '../../../shared/legacy/aethelgard/observer/building-conflagration.ts'
 import journeys from './deliveries.json' with {type:'json'}
 
 // Bacúch uses a procedural height field. Lift the pinned walkable routes
@@ -49,7 +50,7 @@ export function villageSite(actors,height,sha) {
 export function houseCatalogue(sk,site,actors){
   const buildings=[],associations=[]
   const occupied=new Set(actors.map(a=>a.home))
-  for(const h of sk.HOMES){
+  for(const h of occupiedHomes(sk)){
     if(!occupied.delete(h.key))continue
     const {X,Z,crown}=h.S
     if(![X,Z,crown].every(v=>Number.isFinite(v)&&v>0))continue
@@ -69,4 +70,23 @@ export function houseCatalogue(sk,site,actors){
   }
   return {site,siteIdentity:site.sourceSha256,buildings,associations,stations:[],obstacles:[],
     groundHeight:(x,z)=>sk.land.height(x,z)}
+}
+
+// The open guard lodge is placed by 35zc-rychtar, outside the interior
+// registry. Use its unique authored instance and plan, appended last so
+// the other nineteen saved bindings retain their site indices.
+export function occupiedHomes(sk){
+  const guards=sk.models?.list.filter(t=>t.k.name==='guardhouse')??[]
+  if(guards.length!==1||sk.HOMES.some(h=>h.key==='guardhouse'))return sk.HOMES
+  return [...sk.HOMES,{key:'guardhouse',t:guards[0],S:{X:3.9,Z:2.3,crown:4.55}}]
+}
+export function adoptGuardhouse(save,buildings){
+  const old=save.buildingFire?.state
+  if(!old||old.catalogue.length!==19||buildings.length!==20||
+    buildings[19].binding.buildingId!=='guardhouse'||
+    !matchesBuildingConflagrationCatalogue(old,buildings.slice(0,19)))return save
+  const fresh=createBuildingConflagration({buildings,worldKey:old.worldKey,absoluteMinute:old.absoluteMinute,seed:old.seed})
+  const state=parseBuildingConflagration({...old,catalogue:fresh.catalogue,
+    buildings:fresh.buildings.map(row=>old.buildings.find(b=>b.binding.siteIndex===row.binding.siteIndex)??row)},old.worldKey)
+  return {...save,buildingFire:{status:'valid',state}}
 }

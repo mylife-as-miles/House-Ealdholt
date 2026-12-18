@@ -1,3 +1,4 @@
+import {waterStand} from './water-stand.mjs'
 import {stepBuildingConflagration} from '../../../shared/legacy/aethelgard/observer/building-conflagration.ts'
 import {buildingFireIncidentId,parseBuildingLocalRebuildOrders} from '../../../shared/legacy/aethelgard/observer/building-disaster-session.ts'
 
@@ -68,7 +69,7 @@ export function createResponse(sk,actors,buildings){
     if(!cache.has(key)){
       const [x,z]=actors.find(a=>a.home===binding.buildingId).path[0]
       const goal=slot?[x+1.5,z]:[x,z]
-      const route=plan(water?well:yard,goal)
+      const route=water?waterStand(plan(well,goal)):plan(yard,goal)
       cache.set(key,route?.length>1?route:null)
     }
     return cache.get(key)

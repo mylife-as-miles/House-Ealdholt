@@ -307,7 +307,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
         const source=view.buildingDisasterSource([]);
         if(canonical&&source){
           const observed=view.readObservedPopulation();
-          const projected=advanceBuildingDisasterProjection(beforeSave,{
+          const projected=advanceBuildingDisasterProjection(view.response?.adopt(beforeSave)??beforeSave,{
             canonical,requestedMilliseconds:requested!,sites,advanceProceduralWork:view.response?.advance,
             buildings:source.buildings,site:source.site,workplaceFrame:source.workplaceFrame,...(observed?{initialObserved:observed}:{}),maxWorldMinutes:4,
             repairStationsAt:(staged,absoluteMinute)=>view.buildingDisasterSource(buildingDisasterIncidents(staged,absoluteMinute))?.stations??null,

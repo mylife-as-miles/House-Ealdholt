@@ -1,3 +1,4 @@
+import {occupiedHomes} from './site.mjs'
 import {Euler,Matrix4} from 'three'
 import {createBuildingCollapse} from '../../../shared/legacy/aethelgard/observer/building-collapse.ts'
 import {buildingDisasterConditions} from '../../../shared/legacy/aethelgard/observer/building-disaster-session.ts'
@@ -85,8 +86,9 @@ function fracture(sk,game,building,t){
 }
 
 export function destruction(sk,game,buildings){
+  const homes=occupiedHomes(sk)
   const houses=buildings.map(b=>{
-    const t=sk.HOMES.find(h=>h.key===b.binding.buildingId).t
+    const t=homes.find(h=>h.key===b.binding.buildingId).t
     return {t,tint:t.d?.slice(16,19),building:b}
   })
   function restore(h){

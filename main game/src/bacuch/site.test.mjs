@@ -1,5 +1,6 @@
 import {cast} from './market.mjs'
-import {villageSite,houseCatalogue} from './site.mjs'
+import {villageSite,houseCatalogue,adoptGuardhouse} from './site.mjs'
+import {createBuildingConflagration,stepBuildingConflagration} from "../../../shared/legacy/aethelgard/observer/building-conflagration.ts"
 import {EALDHOLT_VILLAGE_POPULATION as pop} from '../../../shared/legacy/aethelgard/characters/village-population.ts'
 import {createVillagePopulationStore} from '../../../shared/legacy/aethelgard/characters/village-population-store.ts'
 import {advanceBuildingDisasterProjection} from '../../../shared/legacy/aethelgard/observer/building-disaster-projection.ts'
@@ -34,4 +35,32 @@ test('Bacúch buildings attach to the original fire and population checkpoint ac
    t+=4000
   }
   store.dispose()
+})
+
+test('adding the guard lodge preserves existing fires only for a matching village',()=>{
+  const actors=cast(pop)
+  const site=villageSite(actors,()=>0,'a'.repeat(64))
+  const sk={HOMES:[...new Set(actors.map(a=>a.home))].filter(k=>k!=='guardhouse')
+    .map((key,i)=>({key,t:{m:i},S:{X:4,Z:3,crown:6}})),
+    models:{list:[{k:{name:'guardhouse'},m:19}]},
+    m4:{transformPoint:(i,[x,y,z])=>[x+20*i,y,z]},land:{height:()=>0}}
+  const {buildings,associations}=houseCatalogue(sk,site,actors)
+  assert.equal(buildings.length,20)
+  assert.equal(associations.length,100)
+  assert.equal(buildings[19].binding.buildingId,'guardhouse')
+  const worldKey='test-world'
+  const fire=createBuildingConflagration({worldKey,absoluteMinute:540,seed:'test',buildings:buildings.slice(0,19)})
+  const {state}=stepBuildingConflagration(fire,{absoluteMinute:540,damageOutcome:{
+    worldKey,raidId:'raid-540-1',startMinute:540,settledMinute:540,outcome:'burned',
+    binding:buildings[0].binding,targetLabel:'test'}})
+  const saved={buildingFire:{status:'valid',state}}
+  const upgraded=adoptGuardhouse(saved,buildings)
+  const rows=upgraded.buildingFire.state.buildings
+  assert.equal(rows.length,20)
+  assert.deepEqual(rows.filter(r=>r.binding.siteIndex!==19),state.buildings)
+  assert.equal(rows.find(r=>r.binding.siteIndex===0).phase,'burning')
+  assert.equal(rows.find(r=>r.binding.siteIndex===19).phase,'sound')
+  assert.equal(adoptGuardhouse(upgraded,buildings),upgraded)
+  const changed=houseCatalogue(sk,{...site,sourceSha256:'b'.repeat(64)},actors)
+  assert.equal(adoptGuardhouse(saved,changed.buildings),saved)
 })

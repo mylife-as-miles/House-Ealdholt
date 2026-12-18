@@ -138,6 +138,7 @@ import { createVillageDiagnosticsReporter, createVillageFrameGuard, villageFrame
 export interface EaldholtVillageView {
   readonly response?:{
     label(binding:BuildingDamageBinding):string;
+    adopt(save:ObserverSave):ObserverSave;
     advance(save:ObserverSave):ObserverSave;
     workers(binding:BuildingDamageBinding):readonly string[];
     publish(save:ObserverSave,minute:number):void;

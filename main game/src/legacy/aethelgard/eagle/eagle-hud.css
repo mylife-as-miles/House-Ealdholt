@@ -36,3 +36,14 @@
 .eagle-flight dt { color: #ffb066; white-space: nowrap; }
 .eagle-flight dd { margin: 0; opacity: 0.85; text-align: right; }
 @media (max-width: 760px) { .eagle-minimap { width: 168px; bottom: 96px; left: 12px; } .eagle-flight { display: none; } }
+
+/* Leave room for the full map header when the help and flight gauges share the left edge. */
+@media (min-width:761px) and (max-height:900px) {
+  .eagle-flight { top:clamp(148px,21vh,180px); max-height:calc(79vh - 407px); overflow:auto; }
+  .eagle-minimap:not(.is-large) { width:clamp(158px,27vh,232px); bottom:96px; }
+}
+@media (min-width:761px) and (max-height:714px) {
+  .eagle-flight { top:124px; max-height:calc(100vh - 255px); }
+  .eagle-flight dl { display:none; }
+  .eagle-minimap:not(.is-large) { width:min(185px,30vh); }
+}
