@@ -27,6 +27,8 @@ export interface BuildingDisasterProjectionSource {
  /** Qualified candidate stands before funding. Runtime frames may hide these
   * until the matching local order exists, so commands need this separate read. */
  readonly repairStationsAt?:(save:ObserverSave,absoluteMinute:number)=>readonly ResidentBuildingEmergencyStation[]|null;
+ /** Optional procedural terrain owner. Apply its completed contacts once per world minute. */
+ readonly advanceProceduralWork?:(save:ObserverSave)=>ObserverSave;
  readonly initialObserved?:VillagePopulationRuntime;
  readonly workplaceFrame?:ResidentWorkplaceFrame|null;
 }
@@ -97,7 +99,7 @@ export function advanceBuildingDisasterProjection(saved:ObserverSave,input:Build
     firefighting:moved.sample.buildingEmergency?.waterDeliveries,repairs:moved.sample.buildingEmergency?.repairProgress});
    if(recovered.status!=='ready')return finish(recovered.status,recovered.error);
    // Only publish this complete interval after every source and receipt check.
-   let committedSave=recovered.save,committedSnapshot=moved.snapshot;
+   let committedSave=nextMinute>processedMinute&&input.advanceProceduralWork?input.advanceProceduralWork(recovered.save):recovered.save,committedSnapshot=moved.snapshot;
    if(input.workplaceFrame&&input.repairStationsAt&&committedSnapshot.timberSupply.availableTimber>0){
     const repairFrame=input.frameAt(committedSave,nextMinute),stations=input.repairStationsAt(committedSave,nextMinute);
     if(repairFrame&&stations){

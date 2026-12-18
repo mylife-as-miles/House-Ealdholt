@@ -1,3 +1,4 @@
+import {homes} from '../main game/src/bacuch/homes.mjs'
 import {buildHouse} from './build-house-ui.mjs'
 import {execFileSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs'
@@ -34,6 +35,14 @@ for (const folder of ['', 'clips/']) {
   for (const name of ['SOURCES.md','CC0-1.0.txt','provenance.json',...(folder ? ['CC-BY-4.0.txt'] : [])])
     cpSync(crowd+'/'+folder+name,out+'/crowd-v1/'+folder+name)
 }
+const libraries=new Map()
+function names(path) {
+  if(!libraries.has(path)){
+    const bytes=readFileSync(crowd+'/../'+path)
+    libraries.set(path,JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))).animations.map(c=>c.name))
+  }
+  return libraries.get(path)
+}
 const tools={}
 const files=new Set()
 for(const actor of cast(EALDHOLT_VILLAGE_POPULATION)) {
@@ -47,13 +56,29 @@ for(const actor of cast(EALDHOLT_VILLAGE_POPULATION)) {
     const {propsByClip,props,workstation,propClips}=read(set+'/manifest.json')
     const file=set+'/'+props.file
     files.add(file)
-    tools[person.id]={file,propsByClip,workstation,propClips}
+    tools[person.id]={clips:names(library),file,propsByClip,workstation,propClips}
   } else {
     const {presentation}=read(model.replace('.glb','.json'))
-    const plan=planCrowdProps(presentation,{clips:{idle:'idle',talk:'talk',walk,work:task}})
-    const parts=plan.attachments.map(p=>({...p,file:presentation.kits[p.kit]}))
-    for(const part of parts) files.add(part.file)
-    tools[person.id]={parts,visible:{idle:plan.visible.idle,talk:plan.visible.talk,[walk]:plan.visible.walk,[task]:plan.visible.work}}
+    const m=person.appearance.motion
+    const clips=[...new Set(['idle','talk',walk,task,m.idle,m.talk,...m.roleClips.flatMap(name=>[name,name+"_enter",name+"_exit"]),
+      ...Object.keys(presentation.clips),walk+'_start',walk+'_stop','sit','sit_down','stand_up'])]
+      .filter(name=>names(library).includes(name))
+    for(const name of m.roleClips)if(!clips.includes(name))throw Error(person.id+' lacks '+name)
+    const parts=[],visible={},byKey=new Map()
+    for(const name of clips){
+      const phase=name.endsWith('_enter')?'workEnter':name.endsWith('_exit')?'workExit':'work'
+      const plan=planCrowdProps(presentation,{clips:{work:name.replace(/_(enter|exit)$/,''),[phase]:name}})
+      visible[name]=plan.visible[phase].map(i=>{
+        const p=plan.attachments[i],key=JSON.stringify(p)
+        if(!byKey.has(key)){
+          const file=presentation.kits[p.kit]
+          files.add(file)
+          byKey.set(key,parts.push({...p,file})-1)
+        }
+        return byKey.get(key)
+      })
+    }
+    tools[person.id]={clips,parts,visible}
   }
 }
 for(const path of files) cpSync(crowd+'/../'+path,out+'/'+path)
@@ -64,14 +89,6 @@ cpSync('LICENSE',out+'/House-Ealdholt-LICENSE')
 cpSync('main game/node_modules/three/LICENSE',out+'/Three-LICENSE')
 await buildHouse(out)
 
-// Display names for the pinned building keys. Larger houses have shared entrances.
-const homes = {
-  mill:'Mill house',pla1:'High Road 1',log3:'High Road 2',tim1:'High Road 3',
-  log2:'High Road 4',pla1b:'High Road 5',tall:'Valley Way 1',log3b:'Valley Way 2',
-  log1b:'Valley Way 3',cot2b:'Valley Way 4',long2:'Longhouse',log3c:'Ford Lane 1',
-  cot1b:'Ford Lane 2',cot3:'Field Way 1',cot1:'Field Way 2',tim2:'Tavern',
-  rych:'Reeve hall',pla2:'Parsonage',log3_2:'Smithy',guardhouse:'Guardhouse'
-}
 const clock=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':')
 const rows=cast(EALDHOLT_VILLAGE_POPULATION).map(({person,home,work,start,end,path,lengths})=>({
   id:person.id,label:person.label,age:person.ageYears,work,home:homes[home],path,

@@ -1,3 +1,7 @@
+import {homes} from './homes.mjs'
+import {createResponse} from './response.mjs'
+import {destruction} from './destruction.mjs'
+import {flightLayer} from './flight.mjs'
 import {createPopulationRaidRoster} from '../../../shared/legacy/aethelgard/observer/bandit-raid.ts'
 import {villageSite,houseCatalogue} from './site.mjs'
 import {raidLayer} from './raid.mjs'
@@ -26,9 +30,10 @@ export function createEaldholtVillageView(options) {
   const {host}=options
   const observer=createVillagePopulationObserver()
   const activities=new Map()
+  let response,damage,fireRows,crew=new Map()
   let site,source,store,key,link,game,sk,people,economy,observed,sample,frame=0,disposed=false
   let active=options.active,interactive=false,following,target,latestStatus,view='overview'
-  let loading,animation,installed,raid,environment,reduced=options.reducedMotion
+  let flight,loading,animation,installed,raid,environment,reduced=options.reducedMotion
   const point=([x,z],dy=0)=>[x,sk.land.height(x,z)+dy,z]
   const position=id=>people?.[index.get(id)]?.state?.position
   function look(eye,at,fov) {
@@ -68,8 +73,8 @@ export function createEaldholtVillageView(options) {
   }
   function animate(){
     if(disposed)return
-    if(active&&following&&link?.speed()!==0&&!reduced)follow(following)
-    if(active&&environment)raid?.update(link?.raid()??null,environment,observed.clock.simulatedElapsedMilliseconds/1000,reduced)
+    if(active&&flight?.active)flight.update()
+    else if(active&&following&&link?.speed()!==0&&!reduced)follow(following)
     animation=requestAnimationFrame(animate)
   }
   function read(projected){
@@ -98,10 +103,11 @@ export function createEaldholtVillageView(options) {
     const residents=logical.residents.map(row=>{
       const i=index.get(row.residentId),state=people[i]?.state
       if(!state)return row
-      const moving=state.clip===actors[i].walk
+      const moving=state.clip===actors[i].walk||Boolean(state.alarm&&!state.contact&&state.clip.endsWith("_walk"))
       const delivery=state.delivery
       return {...row,position:point(state.position),yawRadians:state.yaw,moving,presentable:true,
         status:moving?'travelling':'at-place',reason:null,
+        ...(state.activity?{activity:state.activity}:{}),
         ...(delivery?{activity:(moving?'Carrying ':'Trading ')+delivery.item+' at market.'}:{})}
     })
     sample={...logical,residents}
@@ -130,8 +136,12 @@ export function createEaldholtVillageView(options) {
       host.append(game.ctx.gl.canvas)
       setView(view)
       economy=openEconomy(actors,null,()=>link)
-      installed=await install(sk,game,actors,economy,()=>{frame++},()=>active&&store&&link?link.speed():0,
-        a=>activities.get(a.person.id))
+      installed=await install(sk,game,actors,economy,()=>{
+        frame++
+        // Keep the two WebGL surfaces on the very same camera frame.
+        if(active&&environment&&observed)raid?.update(link?.raid()??null,environment,observed.clock.simulatedElapsedMilliseconds/1000,reduced,flight?.active,fireRows)
+      },()=>active&&store&&link?link.speed():0,
+        a=>crew.get(a.person.id)??activities.get(a.person.id))
       if(disposed){installed.dispose();return}
       people=installed.people
       site=villageSite(actors,(x,z)=>sk.land.height(x,z),__BACUCH_SITES__)
@@ -139,6 +149,15 @@ export function createEaldholtVillageView(options) {
       source=houseCatalogue(sk,site,actors)
       if(!source.buildings.length)throw Error('No occupied houses in Bacúch')
       raid=raidLayer(host,sk,game,source.buildings)
+      flight=flightLayer(sk,game,raid.scene,source.buildings,people,(...args)=>{following=null;look(...args)},()=>target)
+      damage=destruction(sk,game,source.buildings)
+      const work=createResponse(sk,actors,source.buildings)
+      response={...work,label:b=>homes[b.buildingId]??b.buildingId,publish(save,minute){
+        crew=work.jobs(save,minute)
+        for(const job of crew.values())job.poseTime=minute*4
+        fireRows=save.buildingFire?.state.buildings
+        damage.update(save,minute)
+      }}
       window.ealdholt={households:actors,people,economy}
       animate()
       options.onReady()
@@ -148,6 +167,8 @@ export function createEaldholtVillageView(options) {
   function flush(){store?.flush()}
   window.addEventListener('pagehide',flush)
   return {
+    get response(){return response},
+    get flight(){return flight?.controls},
     setActive(v){active=v},setInteractive(v){interactive=v;host.style.pointerEvents=v?'auto':'none'},
     setQuality(){},setPanelMode(){},setReducedMotion(value){reduced=value},
     setView,orbit,resetView(){setView('overview')},follow,
@@ -178,7 +199,10 @@ export function createEaldholtVillageView(options) {
       if(!game||!building||building.binding.buildingId!==binding.buildingId||binding.sourceSha256!==__BACUCH_SITES__)return false
       const [x,,z]=building.position
       following=null
-      look(point([x+5,z+8],6),point([x,z],2),48)
+      const door=actors.find(a=>a.home===binding.buildingId).path[0]
+      const length=Math.hypot(door[0]-x,door[1]-z)||1
+      const d=length+9
+      look(point([x+d*(door[0]-x)/length,z+d*(door[1]-z)/length],7),point([x,z],2),52)
       return true
     },
     residentAvailability(id){
@@ -200,7 +224,7 @@ export function createEaldholtVillageView(options) {
     dispose(){
       disposed=true;clearTimeout(loading);cancelAnimationFrame(animation)
       window.removeEventListener('pagehide',flush)
-      raid?.dispose();installed?.dispose();store?.dispose()
+      damage?.dispose();flight?.dispose();raid?.dispose();installed?.dispose();store?.dispose()
     }
   }
 }

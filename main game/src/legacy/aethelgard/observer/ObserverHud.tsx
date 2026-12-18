@@ -308,7 +308,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
         if(canonical&&source){
           const observed=view.readObservedPopulation();
           const projected=advanceBuildingDisasterProjection(beforeSave,{
-            canonical,requestedMilliseconds:requested!,sites,
+            canonical,requestedMilliseconds:requested!,sites,advanceProceduralWork:view.response?.advance,
             buildings:source.buildings,site:source.site,workplaceFrame:source.workplaceFrame,...(observed?{initialObserved:observed}:{}),maxWorldMinutes:4,
             repairStationsAt:(staged,absoluteMinute)=>view.buildingDisasterSource(buildingDisasterIncidents(staged,absoluteMinute))?.stations??null,
             frameAt:(staged,absoluteMinute)=>{
@@ -325,6 +325,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
           }
           saveFailedRef.current=false;setSaveFailed(false);
           compositeCommitted=true;
+          if(projected.sample)view.response?.publish(projected.save,projected.sample.time.absoluteWorldMinute+projected.sample.time.fractionalMinute);
           if(projected.snapshot)projectedPopulation.current=projected.snapshot;
           next=projected.sample && view.placeResidents ? view.placeResidents(projected.sample) : projected.sample;
           result={...projected,chronicle:createVillageChronicle(projected.save),residents:null,realmEvents:projected.realmEvents};
@@ -469,8 +470,8 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
     const population=view.readCanonicalPopulation()?.population;
     if(!source||!population||saveFailedRef.current||recoveryStatus.current!=='ready')return;
     const result=requestLocalBuildingRebuild(before,{worldKey,binding,atMinute:minute.current,workerIds,
-      population,buildings:source.buildings,stations:source.stations});
-    if(!result.ok)return;
+      population,buildings:source.buildings,stations:source.stations,proceduralWorkers:view.response?.workers});
+    if(!result.ok){power(result.reason);return;}
     if(!writeOwnedSave(result.save)){saveFailedRef.current=true;setSaveFailed(true);return;}
     disasterSaved.current=result.save;setDisasterState(result.save);
     damageSaved.current=result.save.buildingDamage;setDamage(damageSaved.current);
@@ -495,6 +496,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
   const fireOrders=disasterState.localRebuildOrders?.status==='valid'?disasterState.localRebuildOrders.state.orders:[];
   const fireSource=view&&minute.current!==null?view.buildingDisasterSource(buildingDisasterIncidents(disasterState,minute.current)):null;
   const buildingLabel=(binding:BuildingDamageBinding)=>{
+    if(view?.response)return view.response.label(binding);
     const key=buildingDamageKey(binding),association=fireSource?.associations.find(row=>buildingDamageKey(row.binding)===key);
     return (association?PLACES.get(association.placeId)?.label:null)
       ??(damage?.status==='valid'?damage.state.buildings.find(row=>buildingDamageKey(row.binding)===key)?.label:null)
@@ -645,7 +647,7 @@ export function ObserverHud({ view, sourceReady, worldKey, sky, panel, onPanel, 
         <BuildingFirePanel fire={fireState} orders={fireOrders} timber={damage?.status==='valid'?damage.state.timber:0}
           pending={!ready} unavailable={disasterState.buildingFire?.status==='invalid'||disasterState.buildingEmergency?.status==='invalid'||disasterState.localRebuildOrders?.status==='invalid'}
           label={buildingLabel} workerName={id=>PEOPLE.get(id)?.label??'Local builder'}
-          workers={binding=>[...new Set(fireSource?.stations.filter(station=>station.kind==='repair'&&station.buildingKey===buildingDamageKey(binding))
+          workers={binding=>view?.response?view.response.workers(binding).filter(id=>!fireOrders.some(o=>o.completedAtMinute===null&&o.workerIds.includes(id))):[...new Set(fireSource?.stations.filter(station=>station.kind==='repair'&&station.buildingKey===buildingDamageKey(binding))
             .map(station=>station.residentId).filter(id=>{const person=PEOPLE.get(id);return !!person&&person.ageYears>=18&&person.ageYears<60;})??[])]}
           onInspect={binding=>{view?.inspectBuilding(binding);}} onRebuild={localRebuild}/>
         <BuildingRebuildPanel state={legacyDamage} unavailable={damage?.status==='invalid'||recovery.status==='blocked'||saveFailed} pending={!ready} canReach={sourceAvailable} onRebuild={rebuild}/>

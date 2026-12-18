@@ -182,7 +182,7 @@ export function openEconomy(cast,storage,observer) {
   function present(states,dt) {
     if(!sync()||!job) return
     const {seller,buyer,offer}=job
-    if(!states[seller.index]||!states[buyer.index]||
+    if(states[seller.index]?.alarm||states[buyer.index]?.alarm||!states[seller.index]||!states[buyer.index]||
       advance(job,states,dt,()=>sell(seller,buyer,offer))) job=null
   }
   function dispatch(people) {

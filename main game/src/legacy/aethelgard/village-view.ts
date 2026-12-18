@@ -1,3 +1,4 @@
+import type {ObserverSave} from '../../../../shared/legacy/aethelgard/observer/observer-save';
 declare const __EALDHOLT_SITE_BYTES__: number | undefined;
 import { createEaldholtOpenWater } from './open-water-runtime';
 import {createEaldholtGardenPlanting} from './garden-planting';
@@ -135,6 +136,13 @@ import{createBankMaterialDrawDiagnostics}from'../../../../shared/legacy/aethelga
 import { createVillageDiagnosticsReporter, createVillageFrameGuard, villageFrameInterval, villageFrameLimit, VILLAGE_CAMERA_SETTLE_MS } from './village-frame';
 
 export interface EaldholtVillageView {
+  readonly response?:{
+    label(binding:BuildingDamageBinding):string;
+    advance(save:ObserverSave):ObserverSave;
+    workers(binding:BuildingDamageBinding):readonly string[];
+    publish(save:ObserverSave,minute:number):void;
+  };
+  readonly flight?:import('./eagle/EagleMinimap').FlightControls;
   readonly viewLabels?:Partial<Record<EaldholtViewId,string>>;
   showActivities?(residents:readonly import('../../../../shared/legacy/aethelgard/observer/village-chronicle').ChronicleResident[]):void;
   placeResidents?(sample:VillagePopulationSample):VillagePopulationSample|null;

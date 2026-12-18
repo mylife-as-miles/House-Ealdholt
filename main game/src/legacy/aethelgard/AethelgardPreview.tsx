@@ -1,3 +1,5 @@
+import { EagleFlightPanel, EagleMinimap } from "./eagle/EagleMinimap";
+import { EAGLE_COPY } from "../../../../shared/legacy/aethelgard/eagle/eagle-copy";
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { EALDHOLT_PREVIEW_COPY as COPY } from "../../../../shared/legacy/aethelgard/copy";
 import { EALDHOLT_LOADING_START, advanceEaldholtLoading } from "../../../../shared/legacy/aethelgard/loading-progress";
@@ -198,6 +200,30 @@ export const AethelgardPreview = forwardRef<LegacyScreenHandle, AethelgardPrevie
   const freshAcknowledgement = selectedOption && freshResponse?.personId === personId && freshResponse.optionId === selectedOption.id;
   const speech = responseUncertain ? null : freshAcknowledgement ? selectedOption.response : dialogue?.greeting;
   const followup = personId && session && !busy && !visitSnapshot?.error ? getEaldholtDraftFollowup(personId, session) : null;
+  const [eagle, setEagle] = useState(false), [mapLarge, setMapLarge] = useState(false);
+  function toggleEagle(on: boolean): void {
+    const current = view.current?.flight; if (!current) return;
+    if (current.setEagle(on)) {
+      setEagle(on); if (on) setToolDrawer(null);
+    }
+  }
+  useEffect(() => {
+    const current = view.current?.flight; if (!current || loadState !== "ready" || step !== "village") return;
+    current.setEagleHandlers({ godMode: () => toggleEagle(false), toggleMap: () => setMapLarge(open => !open) });
+    const key = (event: KeyboardEvent) => {
+      const t = event.target as HTMLElement | null; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (current.eagleSnapshot() || event.metaKey || event.ctrlKey) return;
+      if (event.code === "KeyM" || event.code === "KeyG") {
+        event.stopImmediatePropagation();
+        if (event.repeat) return;
+      }
+      if (event.code === "KeyG") { toggleEagle(true); event.preventDefault(); }
+      else if (event.code === "KeyM") { setMapLarge(open => !open); event.preventDefault(); }
+    };
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("keydown", key); };
+  }, [loadState, step]);
+  useEffect(() => () => { view.current?.flight?.setEagle(false); }, []);
   const worldUiOpen = householdOpen || toolDrawer !== null;
   // The inherited village waits behind My Legacy's full loading screen; the visit-only preview keeps its corner note,
   // because its banner steps are used while the village loads behind them.
@@ -598,7 +624,10 @@ export const AethelgardPreview = forwardRef<LegacyScreenHandle, AethelgardPrevie
           {inherited && <LegacyGlassButton data-nav data-ealdholt-tool="market" disabled={!session || busy} aria-expanded={toolDrawer === "market"} onClick={() => openToolDrawer("market")}><InterfaceIcon kind="people" />Market</LegacyGlassButton>}
           {inherited && <LegacyGlassButton data-nav data-ealdholt-tool="houses" disabled={!session || busy} aria-expanded={toolDrawer === "houses"} onClick={() => openToolDrawer("houses")}><InterfaceIcon kind="banner" />Houses</LegacyGlassButton>}
           <LegacyGlassButton data-nav data-ealdholt-tool="camera" disabled={loadState !== "ready"} aria-expanded={toolDrawer === "camera"} onClick={() => openToolDrawer("camera")}><InterfaceIcon kind="camera" />{UI.camera}</LegacyGlassButton>
+        {view.current?.flight && <LegacyGlassButton data-nav data-ealdholt-tool="eagle" disabled={loadState !== "ready"} aria-pressed={eagle} title={`${eagle ? EAGLE_COPY.godMode : EAGLE_COPY.becomeEagle} (${EAGLE_COPY.desktopToggleKey})`} onClick={() => toggleEagle(!eagle)}><InterfaceIcon kind="views" />{eagle ? EAGLE_COPY.dockGodLabel : EAGLE_COPY.dockLabel}</LegacyGlassButton>}
         </nav>}
+        {loadState === "ready" && view.current?.flight && <EagleMinimap view={view.current.flight} eagle={eagle} large={mapLarge} onLarge={setMapLarge} />}
+        {eagle && view.current?.flight && <EagleFlightPanel view={view.current.flight} />}
         {(toolDrawer === "views" || toolDrawer === "camera") && <aside className="wf-drawer wf-tool-drawer" data-ealdholt-tool-drawer={toolDrawer} data-ealdholt-ui-region={toolDrawer} aria-label={toolDrawer === "views" ? UI.views : UI.camera}>
           <header><h3>{toolDrawer === "views" ? UI.views : UI.camera}</h3><LegacyGlassButton data-nav data-nav-default={toolDrawer === "camera" || undefined} data-ealdholt-drawer-close aria-label={UI.accessible.close} onClick={closeToolDrawer}><InterfaceIcon kind="close" /></LegacyGlassButton></header>
           {toolDrawer === "views" ? <div className="ealdholt-view-picker" role="group" aria-label={COPY.controls.view}>{EALDHOLT_VILLAGE_VIEWS.map(pose => <LegacyGlassButton key={pose.id} data-nav data-nav-default={villageView === pose.id || undefined} data-ealdholt-view={pose.id} aria-pressed={villageView === pose.id} onClick={() => { view.current?.setView(pose.id); setVillageView(pose.id); closeToolDrawer(); }}>{observerView?.viewLabels?.[pose.id] ?? pose.label}</LegacyGlassButton>)}</div>

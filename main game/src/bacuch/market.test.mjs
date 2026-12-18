@@ -1,3 +1,4 @@
+import {performanceClip,transitions} from './motion.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -37,7 +38,9 @@ test('All individual meshes and work animations fit the shader and rig',()=>{
     assert.equal(body.meshes.length,actor.person.appearance.existingSet?4:1)
     assert.ok(body.skins[0].joints.length<=64)
     const bones=new Set(body.nodes.map(n=>n.name))
-    for(const name of [actor.walk,'talk','idle',actor.task]) {
+    const m=actor.person.appearance.motion
+    const names=m.library?[m.walk,m.talk,m.idle,...m.roleClips,...['sit','sit_down','stand_up'].filter(n=>library.animations.some(c=>c.name===n))]:library.animations.map(a=>a.name)
+    for(const name of new Set([actor.walk,'talk','idle',actor.task,...names])) {
       const clip=library.animations.find(a=>a.name===name)
       assert.ok(clip,actor.library+' '+name)
       for(const c of clip.channels) assert.ok(bones.has(library.nodes[c.target.node].name))
@@ -92,4 +95,25 @@ test('The My Legacy runtime can resolve Bacúch homes and market journeys',async
     assert.ok(path?.lengthMetres>0,person.label)
   }
   store.dispose()
+})
+
+test('every assigned role is reachable and uses its own rig, including gait transitions',()=>{
+  for(const a of people){
+    const clips=glb(a.library).animations.map(c=>c.name),actor={...a,clips}
+    let previous='idle'
+    const visited=new Set()
+    for(let cycle=22;cycle<34;cycle++){
+      for(const [clip,t] of [[a.walk,2],['talk',24],['idle',36],[a.task,54]]){
+        const name=performanceClip(actor,{clip},cycle*90+t-a.index*19)
+        for(const key of [...transitions(actor,previous,name),name]){
+          assert.ok(clips.includes(key),a.person.id+' lacks '+key)
+          visited.add(key)
+        }
+        previous=name
+      }
+    }
+    for(const name of a.person.appearance.motion.roleClips)
+      assert.ok(visited.has(name),a.person.id+' never selected '+name)
+    if(a.person.appearance.existingSet)assert.ok(visited.has('work_enter')&&visited.has('work_exit'))
+  }
 })

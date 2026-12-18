@@ -12,10 +12,11 @@ export async function equipment(cast,assets,load,upload) {
     const kit=plan.file && await load(plan.file)
     const props=kit && new AnimationMixer(kit.scene)
     const clips=new Map()
-    for(const name of new Set(['idle','talk',actor.walk,actor.task])) {
+    actor.clips=plan.clips
+    for(const name of plan.clips) {
       const list=plan.file ? [...(plan.propsByClip[name]||[])] :
         (plan.visible[name]||[]).map(index=>plan.parts[index])
-      if(kit && name===actor.task) list.push(plan.workstation)
+      if(kit && plan.workstation && (name===actor.task||name.startsWith("work_"))) list.push(plan.workstation)
       const parts=[]
       for(const item of list) {
         const tree=kit || await load(item.file)

@@ -53,6 +53,7 @@ export function buildingFireIncidentId(record:BuildingFireRecord):string|null{
  return record.ignition?`building-fire:${record.ignition.outcome.raidId}:${record.binding.siteIndex}:${record.ignition.minute}`:null;
 }
 export interface RequestLocalBuildingRebuildInput {
+ readonly proceduralWorkers?:(binding:BuildingDamageBinding)=>readonly string[];
  readonly worldKey:string;readonly binding:BuildingDamageBinding;readonly atMinute:number;
  readonly workerIds:readonly string[];readonly population:VillagePopulation;readonly buildings:readonly SourceBuilding[];
  readonly stations:readonly ResidentBuildingEmergencyStation[];
@@ -72,7 +73,10 @@ export function requestLocalBuildingRebuild(saved:ObserverSave,input:RequestLoca
   for(const worker of input.workerIds){
    const person=input.population.residents.find(r=>r.id===worker);
    if(!person||person.ageYears<18||person.ageYears>=60)return fail('A repair crew must use eligible adult residents.');
-   if(!input.stations.some(s=>s.kind==='repair'&&s.residentId===worker&&s.disasterId===incident&&s.buildingKey===buildingDamageKey(input.binding)&&s.proof.sourceSha256===input.binding.sourceSha256&&s.proof.profile===input.binding.profile&&s.proof.originalTriangleClearance&&s.proof.wholeFootprintSupported&&s.proof.sweptClipAndPropsClear))return fail('A worker has no source-qualified repair station.');
+   if(input.binding.catalogueId==='bacuch-1565-homes'){
+    if(!input.proceduralWorkers?.(input.binding).includes(worker))return fail('No reachable Bacúch repair stand.');
+    if(orders.orders.some(o=>o.completedAtMinute===null&&o.workerIds.includes(worker)))return fail('The builder is already assigned.');
+   }else if(!input.stations.some(s=>s.kind==='repair'&&s.residentId===worker&&s.disasterId===incident&&s.buildingKey===buildingDamageKey(input.binding)&&s.proof.sourceSha256===input.binding.sourceSha256&&s.proof.profile===input.binding.profile&&s.proof.originalTriangleClearance&&s.proof.wholeFootprintSupported&&s.proof.sweptClipAndPropsClear))return fail('A worker has no source-qualified repair station.');
   }
   if(damage.timber<BUILDING_REBUILD_TIMBER)return fail(`Needs ${BUILDING_REBUILD_TIMBER} timber.`);
   const order:BuildingLocalRebuildOrder={id:`local-rebuild:${incident}`,incidentId:incident,binding:input.binding,orderedAtMinute:input.atMinute,workerIds:[...input.workerIds].sort(),reservedTimber:12,deliveredTimber:0,completedAtMinute:null};

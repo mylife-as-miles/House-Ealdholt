@@ -10,7 +10,7 @@ function aim(bone,child,direction) {
 
 // Solve the elbow triangle in actor space, with a low, outward elbow.
 // Use the same wrist targets on both sides of the transaction.
-function reachFor(scene,side,amount,height) {
+export function reachFor(scene,side,amount,height) {
   const arm=scene.getObjectByName('upperarm_'+side),fore=scene.getObjectByName('forearm_'+side)
   const hand=scene.getObjectByName('hand_'+side),finger=scene.getObjectByName('middle_01_'+side)
   const sign=side==='r'?-1:1
@@ -58,7 +58,14 @@ export function cargo(prepare) {
     }
     const parts=[]
     const add=(...args)=>parts.push(part(...args))
-    if(item==='coins') {
+    if(item==='water') {
+      // A short ballistic sheet breaking into droplets beyond the rim.
+      for(let i=0;i<36;i++){
+        const t=(i/36+price*2)%1
+        const y=.12+1.6*t-2.35*t*t
+        add('round',i%2?'#81bdd4':'#d1edf5',.09*Math.sin(i*4)*t,y,.28+t*2.4,.048,.052,.112)
+      }
+    } else if(item==='coins') {
       for(let i=0;i<price;i++) {
         const y=.033+i*.013
         add('disc','#b67217',0,y,0,.085,.013,.085)

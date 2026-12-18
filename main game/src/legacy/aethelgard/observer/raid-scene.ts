@@ -291,3 +291,35 @@ export function createRaidScene(model: Object3D, camera: Camera, sourceSites?: r
   };
 }
 export type RaidScene = ReturnType<typeof createRaidScene>;
+
+/** A persistent roof fire may outlive the attacking band, or spread to another site. */
+export function createRoofFire(scene:Group) {
+  const runtime=createProceduralFireRuntime();
+  const flames=billboards(FLAMES,FIRE_FRAGMENT,{CF_RISING:""},NormalBlending,{
+    ...runtime.uniforms,cfHeight:{value:3.2},cfSpread:{value:5},cfRate:{value:.9}});
+  const smoke=billboards(SMOKE,SMOKE_FRAGMENT,{CF_RISING:""},NormalBlending,{
+    cfHeight:{value:29},cfSpread:{value:4},cfRate:{value:.053}});
+  flames.material.premultipliedAlpha=true;
+  flames.mesh.renderOrder=4;
+  smoke.mesh.renderOrder=2;
+  for(const fx of [flames,smoke]){
+    const count=fx===flames?FLAMES:SMOKE;
+    for(let i=0;i<count;i++)fx.points.set([0,fx===flames?fx.seeds[i*4+2]*1.8:2,0,
+      (fx===flames?2.6:5)*(1+fx.seeds[i*4+3]*.5)],i*4);
+    fx.geometry.instanceCount=count;
+    fx.mesh.visible=true;
+    scene.add(fx.mesh);
+  }
+  smoke.uniforms.cfColour.value.setRGB(.18,.15,.13);
+  return {
+    update(intensity:number,seconds:number,sky:WorldEnvironmentState,reduced:boolean){
+      runtime.update(seconds,reduced,sky);
+      for(const fx of [flames,smoke]){
+        fx.uniforms.cfIntensity.value=intensity;
+        fx.uniforms.cfTime.value=reduced?0:seconds;
+        fx.uniforms.cfWind.value.set(sky.wind[0],0,sky.wind[1]).multiplyScalar(.35+sky.windStrength);
+      }
+    },
+    dispose(){scene.removeFromParent();flames.dispose();smoke.dispose();runtime.dispose();}
+  };
+}

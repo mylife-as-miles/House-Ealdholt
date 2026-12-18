@@ -28,7 +28,21 @@ The 25 families use 20 buildings, including the mill, guardhouse and smithy. Fiv
 
 This branch simulates outdoor life. Homes are represented by entrances. Residents leave the scene indoors. My Legacy drives the resident records, routines and observer history. The physical actors use Bacúch commute and trade routes. A resident’s outdoor work pose can differ from the scheduled activity in Watch.
 
-Bacúch interior plans supply bounds for the original raid and fire simulation. This adapter has no certified local bucket or repair stations and no individually removable building parts. Local firefighting, physical collapse and local rebuilding remain incomplete. Elderbloom source bindings are never reassigned by proximity. Use a separate browser origin for testing a different building catalogue.
+The build resolves the roster’s idle, talk, gait and role clips against the original libraries. It includes available walk starts and stops, work entrances and exits, seated actions, the four smithy characters’ facial clips, and the matching held and placed tools. An emergency or market delivery takes priority over a regular task.
+
+## Eagle and map
+
+Choose **Eagle** or press **G**. Bank with **A/D**, accelerate or slow with **W/S**, climb or dive with **Space/C** and use **V** to switch between following the bird and looking through its eyes. **M** enlarges the map. Select **Land** and click a destination to engage autopilot. Steering takes control again. Press **G** to return to the observer camera over the eagle’s location.
+
+The controller, golden eagle, minimap and relief colours come from the desktop eagle in [Crownfall](https://github.com/mylife-as-miles/Crownfall/tree/db28cbde1d84f1a29a1519e5391349192e58e216). Both map scales use Bacúch coordinates. The flight clearance grid samples ground and occupied house bounds. Tree crowns and unoccupied scenery are outside that grid.
+
+## Fire and reconstruction
+
+After an arson raid, open **Buildings** in the observer panel and choose **View** beside an affected house. The hall groom, brewster and swineherd draw water at the well. The bucket crew follows paths checked against Bacúch’s river and colliders. The fire simulation credits each trip on arrival. Fires may spread or consume the structure before help arrives.
+
+For **Rebuild**, deliver 12 timber from **Market** or use available repair stocks. The cobbler and cooper travel from the market yard. The order reserves stock once. The first builder brings the timber, and the pair must complete 180 worker-minutes. The damage, deliveries and funded order share the observer save. The simulation uses the existing fire rules and a procedural route planner specific to this valley. It does not reuse Elderbloom’s authored triangle certificates.
+
+On collapse, the renderer separates an occupied house’s own mesh into sections and uses the My Legacy rigid-body solver. Repairs restore the sections from the ground up, then return the complete house to normal rendering. The original valley collision barriers remain around the site during collapse. Interiors are not playable. Use a separate browser origin when testing a different building catalogue.
 
 ## Tools and local market
 

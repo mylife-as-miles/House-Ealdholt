@@ -1,5 +1,6 @@
-import {cargo} from './cargo.mjs'
+import {cargo,reachFor} from './cargo.mjs'
 import {equipment} from './equipment.mjs'
+import {performanceClip,transitions} from './motion.mjs'
 import {AnimationMixer,Matrix4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {villageFrame} from './market.mjs'
@@ -83,29 +84,49 @@ function resident(upload,actor,scene,animations,index,equip,carry) {
   if (!mesh || mesh.skeleton.bones.length>64) throw Error('Unexpected rig '+actor.person.id)
   const mixer=new AnimationMixer(scene)
   const actions={}
-  for(const key of new Set(['idle','talk',actor.walk,actor.task])) {
+  for(const key of actor.clips) {
     const clip=animations.find(c=>c.name===key)
     if (!clip) throw Error('Missing '+key+' in '+actor.library)
     actions[key]=mixer.clipAction(clip)
   }
   const model=new Matrix4(), joint=new Matrix4()
   const bones=new Float32Array(192*4)
-  let current,worked=0
+  const motion=actor.person.appearance.motion
+  for(const name of ['face_blink','face_gaze'])actions[name]?.play()
+  let current,worked=0,wanted,queue=[],remaining=0
   return {parts:meshes.map(upload),tools:[],model,bones,id:actor.person.id,
     update(frame,sk,state) {
       this.state=state
       this.completed=false
-      if (!state) {worked=0;return}
-      const action=actions[state.clip]
+      if (!state) {worked=0;wanted=null;return}
+      const desired=performanceClip(actor,state,frame.seconds)
+      if(wanted!==desired){
+        queue=wanted&&!state.alarm&&!state.delivery?transitions(actor,wanted,desired):[]
+        wanted=desired
+        remaining=0
+      }
+      const dt=frame.dt*(motion?.rate??1)
+      if(!dt&&this.clip!==wanted){queue=[];remaining=0}
+      remaining-=dt
+      const name=remaining>0?this.clip:queue.shift()??desired
+      const action=actions[name]
+      this.clip=name
+      if(actions.face_jaw) {
+        if(name==='talk')actions.face_jaw.play()
+        else actions.face_jaw.stop()
+      }
       if (action!==current) {
-        current?.fadeOut(0.22)
+        if(dt)current?.fadeOut(0.22)
+        else current?.stop()
         action.reset().play()
-        if (current) action.fadeIn(0.22)
-        action.time=(index*0.37)%action.getClip().duration
+        if (current&&dt) action.fadeIn(0.22)
+        if(name!==desired)remaining=action.getClip().duration
+        else if(!/^(work|sit)/.test(name))action.time=(index*.37)%action.getClip().duration
         current=action
       }
-      mixer.update(frame.dt)
-      worked=state.clip===actor.task ? worked+frame.dt : 0
+      if(state.alarm&&state.poseTime!=null)action.time=state.poseTime%action.getClip().duration
+      mixer.update(state.pour?0:dt)
+      worked=!state.alarm&&name===actor.task ? worked+dt : 0
       const period=Math.max(4,action.getClip().duration)
       if(worked>=period) {
         this.completed=true
@@ -115,7 +136,18 @@ function resident(upload,actor,scene,animations,index,equip,carry) {
       const [x,z]=state.position
       model.makeRotationY(state.yaw).setPosition(x,sk.land.height(x,z),z)
       if(state.delivery) state.delivery.height=1.18+sk.land.height(-102.5,-280)-model.elements[13]
-      this.tools=state.delivery?carry(scene,model,state.delivery):equip(model,state.clip,action.time)
+      this.tools=state.delivery?carry(scene,model,state.delivery):equip(model,name,action.time)
+      if(state.pour){
+        const lift=Math.min(1,Math.sin(Math.PI*state.tip)*1.7)
+        const pivot=reachFor(scene,'r',lift,1.39)
+        this.tools=equip(model,name,action.time)
+        const turn=new Matrix4().makeTranslation(...pivot.toArray())
+          .multiply(new Matrix4().makeRotationX(-1.95*lift))
+          .multiply(new Matrix4().makeTranslation(...pivot.toArray().map(v=>-v)))
+        const delta=model.clone().multiply(turn).multiply(model.clone().invert())
+        for(const tool of this.tools)if(tool.bone?.name==='hand_r')tool.world.premultiply(delta)
+        if(lift>.85)this.tools=[...this.tools,...carry(scene,model,{item:'water',hand:'r',reach:lift,height:1.39,price:state.tip})]
+      }
       mesh.skeleton.update()
       // Transform bind-space vertices directly into the animated scene.
       for(let i=0;i<mesh.skeleton.bones.length;i++) {
@@ -151,12 +183,13 @@ export async function install(sk,game,cast,economy,refresh,speed,activity) {
       const states=villageFrame(cast,sk.clock.time,simulationTime,sk,s=>{
         for(const a of cast) {
           const action=activity(a)
-          if(action==='away'||action==='shelter')s[a.index]=null
+          if(action?.alarm)s[a.index]={...action}
+          else if(action==='away'||action==='shelter')s[a.index]=null
           if(action==='defend')s[a.index]={position:a.stop,yaw:0,clip:'idle',alarm:true}
         }
         economy.present(s,dt)
       })
-      people.forEach((person,i)=>person.update({dt},sk,states[i]))
+      people.forEach((person,i)=>person.update({dt,seconds:simulationTime},sk,states[i]))
       economy.tick(people,sk.clock.time,dt)
       refresh()
     }

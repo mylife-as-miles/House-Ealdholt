@@ -55,7 +55,7 @@ export function pose(actor,hour,seconds) {
   // Short inspections and errands along the same checked route.
   const reach=Math.min(8,length*.7)
   const step=Math.min(phase,18-phase)*1.15
-  if(phase<18 && !task.startsWith('guard') && hour<16.9 && minutes>start+length/speed+1) {
+  if(phase<18 && (!task.startsWith('guard')||actor.person.appearance.motion?.roleClips.includes('guard_patrol_walk')) && hour<16.9 && minutes>start+length/speed+1) {
     const state=travel(actor,length-Math.min(step,reach),phase<9)
     if(step>reach) state.clip='idle'
     return state
