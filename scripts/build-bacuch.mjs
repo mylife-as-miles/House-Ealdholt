@@ -33,9 +33,32 @@ for (const folder of ['', 'clips/']) {
     cpSync(crowd+'/'+folder+name,out+'/crowd-v1/'+folder+name)
 }
 for (const actor of cast(EALDHOLT_VILLAGE_POPULATION))
-  for (const path of [actor.model,actor.library])
+  for (const path of new Set([actor.model,actor.library]))
     cpSync(crowd+'/../'+path,out+'/'+path)
+for (const actor of cast(EALDHOLT_VILLAGE_POPULATION)) {
+  const set=actor.person.appearance.existingSet
+  if (!set) continue
+  for (const name of ['SOURCES.md','provenance.json','CC-BY-4.0.txt','CC0-1.0.txt'])
+    cpSync(crowd+'/../'+set+'/'+name,out+'/'+set+'/'+name)
+}
 cpSync(source+'/tools/trees/LICENSE-ProcThreeTree.txt',out+'/LICENSE-ProcThreeTree.txt')
 cpSync('LICENSE',out+'/House-Ealdholt-LICENSE')
 cpSync('main game/node_modules/three/LICENSE',out+'/Three-LICENSE')
 await build({entryPoints:['main game/src/bacuch/main.mjs'],bundle:true,format:'esm',outfile:out+'/market.js'})
+
+// Display names for the pinned building keys. Larger houses have shared entrances.
+const homes = {
+  mill:'Mill house',pla1:'High Road 1',log3:'High Road 2',tim1:'High Road 3',
+  log2:'High Road 4',pla1b:'High Road 5',tall:'Valley Way 1',log3b:'Valley Way 2',
+  log1b:'Valley Way 3',cot2b:'Valley Way 4',long2:'Longhouse',log3c:'Ford Lane 1',
+  cot1b:'Ford Lane 2',cot3:'Field Way 1',cot1:'Field Way 2',tim2:'Tavern',
+  rych:'Reeve hall',pla2:'Parsonage',log3_2:'Smithy',guardhouse:'Guardhouse'
+}
+const clock=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':')
+const rows=cast(EALDHOLT_VILLAGE_POPULATION).map(({person,home,work,start,end,path,lengths})=>({
+  id:person.id,label:person.label,age:person.ageYears,work,home:homes[home],path,
+  family:person.householdId.slice(9,-10).replaceAll('-',' '),meters:Math.round(lengths.at(-1)),
+  start:clock(start),end:clock(end)
+}))
+const page=readFileSync('main game/src/bacuch/directory.html','utf8')
+writeFileSync(out+'/directory.html',page.replace('REGISTER_DATA',()=>JSON.stringify(rows).replaceAll('<','\\u003c')))

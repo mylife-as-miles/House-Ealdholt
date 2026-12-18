@@ -1,8 +1,8 @@
-# House Ealdholt · Market day in Bacúch
+# House Ealdholt · Village life in Bacúch
 
-This branch opens My Legacy in the valley from [Bacúch 1565](https://github.com/Simon8425/Bacuch-1565/tree/15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e). It runs on desktop WebGL2 with the ten published character models from three Ealdholt households. The public build needs no Elderbloom files or Crownfall credentials.
+This branch opens My Legacy in the valley from [Bacúch 1565](https://github.com/Simon8425/Bacuch-1565/tree/15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e). It runs on desktop WebGL2 with all 100 published residents in 25 Ealdholt households. The public build needs no Elderbloom files or Crownfall credentials.
 
-## Run the pilot
+## Run the village
 
 Use Node 20.19+ or 22.12+, npm and Git. Allow several GB for the checkout, joined game files and output. The first build fetches the pinned upstream source into `.bacuch`. For an existing clean checkout at the same commit, set `BACUCH_DIR` to its path.
 
@@ -16,13 +16,15 @@ npm run preview
 
 Open the printed URL in Chromium. Try `/?profil=medium&hour=day` to keep the afternoon light while the market animations run. The valley can take several minutes to load on a software renderer. Residents arrive once the world is ready. Use **1** for the square, **2** for bread, **3** for cloth, **R** to cycle through the residents outdoors, **H** to hide the controls, and **WASD** to walk. With no hour parameter the day progresses automatically.
 
-| Household | Residents |
-| --- | --- |
-| Mason | Master mason, baker, mason apprentice |
-| Healer | Healer, thatcher, healer apprentice |
-| Weaver | Master weaver, fuller, weaver apprentice, weaver mother |
+The other views show the well (4), smithy (5), reeve hall (6), mill (7), church (8) and valley (9). Open `/directory.html` on the same server to search the roster and trace a route between a home and a daytime destination. The directory also works as a standalone HTML file.
 
-The pilot reads the existing roster, household relationships, skinned GLBs and shared motion clips. Three.js loads the models and animates the skeletons. Bacúch draws them in its own material and shadow passes. The market-day schedule uses the valley clock. Residents enter along the high road from three farm approaches after 09:00, meet and browse at the stalls, then head back after 17:30. They leave the outdoor scene at their home approaches. This is a new excursion for these households. Indoor routines, trade transactions, persistent saves, the full population, emergencies and Quest support remain outside this pilot. The branch leaves existing saves untouched.
+## Daily life
+
+The original roster supplies identities, family ties, roles, body models and motions. Three.js animates 96 crowd rigs and the four multi-part smithy characters. Bacúch draws them through its material and shadow passes. The village clock starts staggered departures between 07:00 and 08:00. Residents walk to their assigned destinations, perform role animations, talk and take short walks. They return between 17:00 and 18:00 plus travel time. A fixed hour freezes the commute clock.
+
+The 25 families use 20 buildings, including the mill, guardhouse and smithy. Five entrances serve two households apiece. The assignments and footpaths in `main game/src/bacuch/sites.json` are keyed by resident ID. Each path starts near its building door and ends at an individual work, care or play position. The routes were computed on a half-metre grid from the pinned terrain, river, slope and collision queries with lower costs along roads. Retest them if the world changes. A local separation pass handles pedestrians crossing one another.
+
+This branch simulates outdoor life. Homes are represented by entrances. Residents leave the scene indoors. Work gestures do not implement tool use, production, trading or a saved economy. The Bacúch schedule is independent of the legacy save system and building emergencies. Existing saves remain untouched.
 
 The output is in `dist/bacuch`. Retain its licences, credits and crowd provenance when distributing it. Bacúch code is MIT © 2026 Simon8425. Valley data credits include ÚGKK SR DMR 5.0, Copernicus DEM GLO-30 and ESA WorldCover 2021. The [upstream credits](https://github.com/Simon8425/Bacuch-1565/blob/15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e/CREDITS.md) and third-party notices cover other materials. The upstream release omits the licensed young beech scans.
 

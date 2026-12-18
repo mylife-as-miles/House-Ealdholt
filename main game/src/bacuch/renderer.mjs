@@ -1,6 +1,6 @@
 import {AnimationMixer,Matrix4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {pose} from './market.mjs'
+import {villageFrame} from './market.mjs'
 
 // Use Bacúch's depth, shadow and material passes. Each joint takes three
 // uniform vectors, keeping all 64 bones within WebGL2's minimum limit.
@@ -64,11 +64,13 @@ function upload(gl,mesh) {
 }
 
 function resident(gl,actor,scene,animations,index) {
-  const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
+  const meshes=[]
+  scene.traverse(m=>{if(m.isSkinnedMesh) meshes.push(m)})
+  const mesh=meshes[0]
   if (!mesh || mesh.skeleton.bones.length>64) throw Error('Unexpected rig '+actor.person.id)
   const mixer=new AnimationMixer(scene)
   const actions={}
-  for(const key of ['idle','talk','walk','look_around']) {
+  for(const key of new Set(['idle','talk',actor.walk,actor.task])) {
     const clip=animations.find(c=>c.name===key)
     if (!clip) throw Error('Missing '+key+' in '+actor.library)
     actions[key]=mixer.clipAction(clip)
@@ -76,9 +78,8 @@ function resident(gl,actor,scene,animations,index) {
   const model=new Matrix4(), joint=new Matrix4()
   const bones=new Float32Array(192*4)
   let current
-  return {...upload(gl,mesh),model,bones,id:actor.person.id,
-    update(frame,sk) {
-      const state=pose(actor,sk.clock.time,frame.time)
+  return {parts:meshes.map(m=>upload(gl,m)),model,bones,id:actor.person.id,
+    update(frame,sk,state) {
       this.state=state
       if (!state) return
       const action=actions[state.clip]
@@ -97,7 +98,7 @@ function resident(gl,actor,scene,animations,index) {
       // Transform bind-space vertices directly into the animated scene.
       for(let i=0;i<mesh.skeleton.bones.length;i++) {
         joint.fromArray(mesh.skeleton.boneMatrices,i*16).multiply(mesh.bindMatrix).transpose()
-        bones.set(joint.elements.slice(0,12),i*12)
+        for(let k=0;k<12;k++) bones[i*12+k]=joint.elements[k]
       }
     }}
 }
@@ -117,7 +118,8 @@ export async function install(sk,game,cast) {
   function render(frame,vp,program) {
     if(lastFrame!==frame) {
       lastFrame=frame
-      for(const person of people) person.update(frame,sk)
+      const states=villageFrame(cast,sk.clock.time,frame.time,sk)
+      people.forEach((person,i)=>person.update(frame,sk,states[i]))
     }
     gl.disable(gl.CULL_FACE)
     program.use().set('vp',vp).set('cloth',15)
@@ -125,9 +127,11 @@ export async function install(sk,game,cast) {
     for(const person of people) {
       if(!person.state) continue
       program.set('model',person.model.elements).set('bones',person.bones)
-      if(program===surface) gl.bindTexture(gl.TEXTURE_2D,person.texture)
-      gl.bindVertexArray(person.vao)
-      gl.drawElements(gl.TRIANGLES,person.count,gl.UNSIGNED_INT,0)
+      for(const part of person.parts) {
+        if(program===surface) gl.bindTexture(gl.TEXTURE_2D,part.texture)
+        gl.bindVertexArray(part.vao)
+        gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0)
+      }
     }
     gl.bindVertexArray(null)
     gl.bindTexture(gl.TEXTURE_2D,null)

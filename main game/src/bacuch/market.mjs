@@ -1,62 +1,96 @@
 import {crowdResidentFile, crowdClipLibraryFile} from '../../../shared/legacy/aethelgard/characters/village-population.ts'
-
-// Positions in Bacúch metres on the south side of the bread and cloth stalls.
-// Each pair has its own space to approach and talk, and its own return stop.
-const pairs = [
-  ['baker', 'healer', [-102.45,-284.42], [-102.05,-283.05], [-101,-280.9]],
-  ['master-weaver', 'fuller', [-107.25,-285.25], [-107.8,-283.75], [-110,-282.55]],
-  ['master-mason', 'thatcher', [-104.95,-283.7], [-104.15,-282.65], [-101.4,-281.6]],
-  ['healer-apprentice', 'mason-apprentice', [-100,-282.65], [-98.7,-282.25], [-94,-280.15]],
-  ['weaver-mother', 'weaver-apprentice', [-111,-283.8], [-112.25,-283.2], [-116,-282.7]]
-]
-const homes = {
-  'ealdholt-mason-household': [-88.6,-279],
-  'ealdholt-weaver-household': [-66.8,-276],
-  'ealdholt-healer-household': [-45,-273]
-}
-export function cast(population) {
-  return pairs.flatMap(([a,b,stand,visit,away],pair) => [a,b].map((role,side) => {
-    const person = population.residents.find(p=>p.id==='ealdholt-'+role)
-    const home = homes[person.householdId]
-    if (!home || person.appearance.kind!=='crowd') throw Error('Unmapped resident '+role)
-    return {person,home,pair,side,stop:side?visit:stand,partner:side?stand:visit,away,
-      model:crowdResidentFile(person),library:crowdClipLibraryFile(person.appearance.archetype)}
-  }))
-}
+import sites from './sites.json' with {type:'json'}
 
 const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1])
 const face = (a,b) => Math.atan2(b[0]-a[0],b[1]-a[1])
-function walk(path,metres) {
-  for (let i=1;i<path.length;i++) {
-    const a=path[i-1], b=path[i], length=distance(a,b)
-    if (metres<=length || i===path.length-1) {
-      const t=Math.min(1,metres/length)
-      return {position:a.map((v,k)=>v+(b[k]-v)*t),yaw:face(a,b),clip:'walk'}
-    }
-    metres-=length
-  }
+const forgeClips = {
+  'village-smith-v1':'work_hammer','smithy-child-v1':'work_bellows',
+  'smithy-elder-v1':'work_carving','smithy-spinner-v1':'work_spindle'
 }
 
-// A market-day excursion between the roster's morning and evening routines.
-// 96 real minutes per game day at the default clock speed.
-export function pose(actor,hour,seconds) {
-  const {home,stop,partner,pair,side,away}=actor
-  const minute=hour*60
-  const start=540+pair*6+side*3, end=1050+pair*6+(1-side)*3
-  const route=[home,[-94,-280], [stop[0],-280.5+(stop[0]+98)*0.105],stop]
-  const commute=route.slice(1).reduce((d,p,i)=>d+distance(p,route[i]),0)
-  if (minute<start || minute>end+commute/4.8) return null
-  if (minute>=end) return walk(route.reverse(),(minute-end)*4.8)
-  if ((minute-start)*4.8<commute) return walk(route,(minute-start)*4.8)
-
-  const phase=hour>=10 && hour<17 ? (seconds+pair*9)%48 : 0
-  const length=distance(stop,away), travel=length/1.15
-  if (side && phase>=21 && phase<33+travel) {
-    if (phase<21+travel) return walk([stop,away],(phase-21)*1.15)
-    if (phase<33) return {position:away,yaw:face(away,stop),clip:'look_around'}
-    return walk([away,stop],(phase-33)*1.15)
+// Paths start at walkable thresholds, use the pinned valley's road and
+// collision data and end at individual working positions in metres.
+export function cast(population) {
+  const actors=population.residents.map((person,index)=>{
+    const site=sites[person.id]
+    if (!site) throw Error('Missing Bacúch assignment for '+person.id)
+    const {path,home,work}=site
+    const set=person.appearance.existingSet
+    const model=set ? set+'/'+set.slice(0,-3)+'-desktop-lod0.glb' : crowdResidentFile(person)
+    const library=set ? model : crowdClipLibraryFile(person.appearance.archetype)
+    const motion=person.appearance.motion
+    const task=forgeClips[set] || motion.roleClips.find(c=>/^(work_|guard_stand|guard_lookout|crouch_gather|play_hop|play_skip)/.test(c) && !c.includes('seated')) || 'look_around'
+    const lengths=[0]
+    for(let i=1;i<path.length;i++) lengths.push(lengths[i-1]+distance(path[i-1],path[i]))
+    // Stagger the household members and guard shifts across the hour.
+    const offset=(index*17)%60
+    return {person,index,model,library,home,work,path,lengths,stop:path.at(-1),
+      task,start:420+offset,end:1020+offset,walk:motion?.walk||'walk'}
+  })
+  for(const a of actors) {
+    const others=actors.filter(b=>b!==a && distance(a.stop,b.stop)<6)
+    others.sort((b,c)=>distance(a.stop,b.stop)-distance(a.stop,c.stop))
+    a.partner=others[0]?.stop || a.path.at(-2)
   }
-  const visiting=phase<21 || phase>=33+travel
-  const speaking=visiting && Math.floor(phase/4)%2===side
-  return {position:stop,yaw:face(stop,partner),clip:speaking?'talk':visiting?'idle':'look_around'}
+  return actors
+}
+
+function travel(actor,metres,returning) {
+  const {path,lengths}=actor
+  let i=1
+  while(i<lengths.length-1 && metres>lengths[i]) i++
+  const a=path[i-1],b=path[i]
+  const f=(metres-lengths[i-1])/(lengths[i]-lengths[i-1])
+  return {position:a.map((v,k)=>v+(b[k]-v)*f),yaw:returning?face(b,a):face(a,b),clip:actor.walk}
+}
+
+export function pose(actor,hour,seconds) {
+  const {stop,partner,index,start,end,task}=actor
+  const minutes=hour*60, length=actor.lengths.at(-1)
+  const speed=4.8 // metres per game minute at Bacúch's default 96-minute day
+  if(minutes<start || minutes>end+length/speed) return null
+  if(minutes>=end) return travel(actor,Math.max(0,length-(minutes-end)*speed),true)
+  if((minutes-start)*speed<length) return travel(actor,(minutes-start)*speed,false)
+  const phase=(seconds+index*19)%90
+  // Short inspections and errands along the same checked route.
+  const reach=Math.min(8,length*.7)
+  const step=Math.min(phase,18-phase)*1.15
+  if(phase<18 && !task.startsWith('guard') && hour<16.9 && minutes>start+length/speed+1) {
+    const state=travel(actor,length-Math.min(step,reach),phase<9)
+    if(step>reach) state.clip='idle'
+    return state
+  }
+  return {position:stop,yaw:face(stop,partner),clip:phase<32?'talk':phase<43?'idle':task}
+}
+
+// Keep neighbours apart where an errand crosses another route. Copy the
+// positions so corrections never move a saved doorway or job site.
+export function villageFrame(actors,hour,seconds,sk) {
+  const states=actors.map(a=>pose(a,hour,seconds))
+  const outside=states.filter(Boolean)
+  for(const state of outside) state.position=[...state.position]
+  function step(p,x,z) {
+    if(sk) {
+      const y=sk.land.height(x,z), point=[x,y,z]
+      sk.colliders.resolve(point,.29,0,y)
+      if(sk.land.riverDist(point[0],point[2]).d<.2) return
+      x=point[0];z=point[2]
+    }
+    p[0]=x;p[1]=z
+  }
+  for(let pass=0;pass<6;pass++) {
+    let clear=true
+    for(let i=1;i<outside.length;i++) for(let j=0;j<i;j++) {
+      const p=outside[i].position,q=outside[j].position
+      const dx=p[0]-q[0], dz=p[1]-q[1], d2=dx*dx+dz*dz
+      if(d2>=.78*.78) continue
+      clear=false
+      const d=Math.sqrt(d2),push=(.8-d)/2
+      const x=d?dx*push/d:push,z=d?dz*push/d:0
+      step(p,p[0]+x,p[1]+z)
+      step(q,q[0]-x,q[1]-z)
+    }
+    if(clear) break
+  }
+  return states
 }

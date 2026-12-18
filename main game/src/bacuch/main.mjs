@@ -24,11 +24,11 @@ function residentViews(game,sk,cast,people) {
       game.camera.mode='shot'
       game.camera.orbit=null
       game.camera.shot=-1
-      game.camera.onShot({name:person.label+' · '+person.ageYears})
+      game.camera.onShot({name:person.label+' · '+person.ageYears+' · '+cast[index].work})
       return
     }
     game.camera.setShot(0)
-    document.getElementById('shotName').textContent='Market opens after 9'
+    document.getElementById('shotName').textContent='Households leave after 7'
   }
   button.addEventListener('click',next)
   window.addEventListener('keydown',event=>{
@@ -46,7 +46,12 @@ async function start() {
   const views=[
     ['Market day',[-106,4.1,-272],[-105.5,1,-283],66],
     ['Bread stall',[-96.4,1.7,-279.85],[-106,1,-283.7],41],
-    ['Cloth merchants',[-104.8,1.58,-283.9],[-107.65,1.14,-284.45],55]
+    ['Cloth merchants',[-104.8,1.58,-283.9],[-107.65,1.14,-284.45],55],
+    ['Village well',[-110,1.7,-286],[-115.5,1,-289.5],57],
+    ['Smithy',[-137,1.65,-173],[-131,1,-175],51],
+    ['Reeve hall',[-117,1.8,-295],[-112,1,-299],57],
+    ['Mill yard',[-26,1.8,-285],[-21,1,-290],50],
+    ['Church path',[-146,1.7,-252],[-154,1,-252],47]
   ]
   views.forEach(([name,pos,target,fov],i)=>{
     Object.assign(sk.SHOTS[i],{name,pos,target,fov})

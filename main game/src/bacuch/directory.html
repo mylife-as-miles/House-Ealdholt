@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ealdholt | Household register</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#f6f1e5;color:#243c35;font:16px system-ui;max-width:1280px;padding:3vw}
+header{border-bottom:1px solid #958365;margin-bottom:24px}
+h1,h2{font:normal clamp(28px,4vw,50px) Georgia;margin:.35em 0}
+small{font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:#88512e}
+main{display:grid;grid-template-columns:minmax(290px,36%) 1fr;gap:4vw}
+input,button{font:inherit;color:inherit;width:100%;padding:12px;background:transparent;text-align:left;border:0;border-bottom:1px solid #cec5b2}
+input{background:#fffaf3;border:1px solid #958365}
+button{cursor:pointer}
+button.active,button:hover{color:white;background:#284e44}
+button span{display:block;font-size:.84rem;opacity:.8}
+nav{height:70vh;overflow:auto}
+h2{font-size:30px}
+svg{display:block;width:100%;height:51vh;background:#ece6d5;border:1px solid #dad0ba}
+p{line-height:1.55}
+@media(max-width:700px){main{display:flex;flex-direction:column}nav{height:18vh}svg{height:40vh}}
+</style>
+<header><small>House Ealdholt &nbsp; / &nbsp; Bacúch</small><h1>Household register</h1><p>100 residents &nbsp; · &nbsp; 25 households &nbsp; · &nbsp; 20 buildings</p></header>
+<main><aside><input id="query" aria-label="Search register" placeholder="Find a resident, family or workplace"><nav></nav></aside>
+<article><small id="family"></small><h2></h2><p id="detail"></p>
+<svg viewBox="-224 -376 224 224" role="img" aria-label="Walking routes from homes to daytime destinations"></svg>
+<p>Green squares mark homes. Rust circles mark daytime destinations. The highlighted line shows the selected resident’s route. Times use the village clock.</p>
+</article></main>
+<script>
+const rows=REGISTER_DATA
+const get=s=>document.querySelector(s)
+const map=get('svg')
+function shape(tag,attrs){
+ const el=document.createElementNS(map.namespaceURI,tag)
+ for(const key in attrs)el.setAttribute(key,attrs[key])
+ map.append(el)
+ return el
+}
+function route(r,stroke,width){
+ return shape('polyline',{points:r.path.join(' '),fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round'})
+}
+function ends(r,k){
+ const [x,y]=r.path[0], [cx,cy]=r.path.at(-1)
+ shape('rect',{x:x-k,y:y-k,width:2*k,height:2*k,fill:'#126552',stroke:'#fff','stroke-width':k*.18})
+ shape('circle',{cx,cy,r:k,fill:'#b04b29',stroke:'#fff','stroke-width':k*.18})
+}
+function choose(r,button){
+ get('.active')?.classList.remove('active')
+ button.classList.add('active')
+ get('#family').textContent=r.family+' household · '+r.age+' years'
+ get('h2').textContent=r.label
+ get('#detail').textContent=r.home+' → '+r.work+' · '+r.meters+' m each way. Leaves home at '+r.start+' and heads back at '+r.end+'.'
+ map.replaceChildren()
+ rows.forEach(a=>route(a,'#c5bda9',.5))
+ rows.forEach(a=>ends(a,1.25))
+ route(r,'#172f2e',1.6)
+ ends(r,2.6)
+}
+function filter(){
+ const nav=get('nav')
+ nav.replaceChildren()
+ for(const r of rows) {
+  if(![r.label,r.home,r.family,r.work,r.id].join(' ').toLowerCase().includes(get('input').value.toLowerCase().trim()))continue
+  const b=document.createElement('button'),s=document.createElement('span')
+  b.textContent=r.label
+  s.textContent=r.home+' → '+r.work
+  b.append(s)
+  b.onclick=()=>choose(r,b)
+  nav.append(b)
+ }
+ get('article').hidden=!nav.firstChild
+ if(nav.firstChild)nav.firstChild.click()
+ else nav.textContent='No matching residents'
+}
+get('input').oninput=filter
+filter()
+</script></html>
