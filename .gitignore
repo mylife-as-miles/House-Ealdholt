@@ -29,3 +29,4 @@ main game/public/favicon.png
 
 # Contract build artifacts
 **/target/
+/.bacuch/

@@ -7,17 +7,21 @@
   },
   "scripts": {
     "assets:village:verify": "node scripts/install-private-village.mjs --verify-only",
-    "build": "npm --prefix \"main game\" run build:house",
-    "preview": "npm --prefix \"main game\" run preview:house",
+    "build": "node --import tsx scripts/build-bacuch.mjs",
+    "preview": "node \"main game/node_modules/vite/bin/vite.js\" preview --host 127.0.0.1 --outDir dist/bacuch",
     "typecheck": "npm --prefix \"main game\" run typecheck",
     "test:core": "node --import tsx --test shared/legacy/aethelgard/characters/village-population-runtime.test.ts \"main game/src/legacy/aethelgard/characters/crowd-residents.test.ts\" \"main game/src/legacy/aethelgard/building-emergency-sites.test.ts\"",
     "assets:house:install": "node scripts/install-house-private.mjs",
-    "test:market": "node --import tsx --test shared/legacy/aethelgard/observer/market-economy.test.ts shared/legacy/aethelgard/observer/market-village.test.ts"
+    "test:market": "node --import tsx --test shared/legacy/aethelgard/observer/market-economy.test.ts shared/legacy/aethelgard/observer/market-village.test.ts",
+    "build:elderbloom": "npm --prefix \"main game\" run build:house",
+    "preview:elderbloom": "npm --prefix \"main game\" run preview:house",
+    "test:bacuch": "node --import tsx --test \"main game/src/bacuch/market.test.mjs\""
   },
   "dependencies": {
     "chess.js": "1.4.0"
   },
   "devDependencies": {
+    "esbuild": "0.27.7",
     "meshoptimizer": "1.1.1",
     "sharp": "0.35.4",
     "tsx": "4.21.0"

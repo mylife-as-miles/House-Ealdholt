@@ -1,4 +1,36 @@
-# House Ealdholt
+# House Ealdholt · Market day in Bacúch
+
+This branch opens My Legacy in the valley from [Bacúch 1565](https://github.com/Simon8425/Bacuch-1565/tree/15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e). It runs on desktop WebGL2 with the ten published character models from three Ealdholt households. The public build needs no Elderbloom files or Crownfall credentials.
+
+## Run the pilot
+
+Use Node 20.19+ or 22.12+, npm and Git. Allow several GB for the checkout, joined game files and output. The first build fetches the pinned upstream source into `.bacuch`. For an existing clean checkout at the same commit, set `BACUCH_DIR` to its path.
+
+```sh
+npm ci
+npm --prefix 'main game' ci
+npm run test:bacuch
+npm run build
+npm run preview
+```
+
+Open the printed URL in Chromium. Try `/?profil=medium&hour=day` to keep the afternoon light while the market animations run. The valley can take several minutes to load on a software renderer. Residents arrive once the world is ready. Use **1** for the square, **2** for bread, **3** for cloth, **R** to cycle through the residents outdoors, **H** to hide the controls, and **WASD** to walk. With no hour parameter the day progresses automatically.
+
+| Household | Residents |
+| --- | --- |
+| Mason | Master mason, baker, mason apprentice |
+| Healer | Healer, thatcher, healer apprentice |
+| Weaver | Master weaver, fuller, weaver apprentice, weaver mother |
+
+The pilot reads the existing roster, household relationships, skinned GLBs and shared motion clips. Three.js loads the models and animates the skeletons. Bacúch draws them in its own material and shadow passes. The market-day schedule uses the valley clock. Residents enter along the high road from three farm approaches after 09:00, meet and browse at the stalls, then head back after 17:30. They leave the outdoor scene at their home approaches. This is a new excursion for these households. Indoor routines, trade transactions, persistent saves, the full population, emergencies and Quest support remain outside this pilot. The branch leaves existing saves untouched.
+
+The output is in `dist/bacuch`. Retain its licences, credits and crowd provenance when distributing it. Bacúch code is MIT © 2026 Simon8425. Valley data credits include ÚGKK SR DMR 5.0, Copernicus DEM GLO-30 and ESA WorldCover 2021. The [upstream credits](https://github.com/Simon8425/Bacuch-1565/blob/15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e/CREDITS.md) and third-party notices cover other materials. The upstream release omits the licensed young beech scans.
+
+---
+
+## Original Elderbloom desktop build
+
+The following notes and verification results describe the separate Elderbloom target only. Use the suffixed build and preview commands below to run it.
 
 A standalone desktop entry for Crownfall's My Legacy village, built from the existing Ealdholt source and authored Elderbloom environment. It uses the inherited village, the 100-resident roster and saved simulation, rather than a replacement scene.
 
@@ -15,8 +47,8 @@ mkdir -p private-assets/elderbloom
 gh release download elderbloom-village-2026-11-06 --repo mylife-as-miles/Crownfall --dir private-assets/elderbloom --skip-existing
 npm run assets:village:verify
 npm run assets:house:install
-npm run build
-npm run preview
+npm run build:elderbloom
+npm run preview:elderbloom
 ```
 
 Open the local URL printed by Vite. The release installer verifies every downloaded file against the pinned SHA-256 manifest. The second installer obtains the exact source-qualified resident site, the original loading image and the user-supplied soundtrack from private Crownfall Git objects and verifies their hashes; it will not overwrite a mismatched existing file. No credential is embedded in the client. The build checks the model, matching pond probe and resident site and fails if they are missing or changed.
