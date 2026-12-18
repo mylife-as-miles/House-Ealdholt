@@ -14,7 +14,7 @@ npm run build
 npm run preview
 ```
 
-Open the printed URL in Chromium. Try `/?profil=medium&hour=day` to keep the afternoon light while the market animations run. The valley can take several minutes to load on a software renderer. Residents arrive once the world is ready. Use **1** for the square, **2** for bread, **3** for cloth, **R** to cycle through the residents outdoors, **H** to hide the controls, and **WASD** to walk. With no hour parameter the day progresses automatically.
+Open the printed URL in Chromium. Try `/?profil=medium&hour=day` to keep the afternoon light while the market animations run. The valley can take several minutes to load on a software renderer. Residents arrive once the world is ready. Use **1** for the square, **2** for a close view of the exchange, **3** for cloth, **R** to cycle through the residents outdoors, **H** to hide the controls, and **WASD** to walk. With no hour parameter the day progresses automatically.
 
 The other views show the well (4), smithy (5), reeve hall (6), mill (7), church (8) and valley (9). Open `/directory.html` on the same server to search the roster and trace a route between a home and a daytime destination. The directory also works as a standalone HTML file.
 
@@ -36,7 +36,8 @@ The Bacúch adaptation adds the following rules.
 
 - Workers use the published equipment for their selected motion. The 96 crowd actors share prop kits. The four smithy actors use their own tools and workstation files. Some motions, including prayer and play, need no prop.
 - An equipped worker earns output after at least four seconds and one work cycle. A worker can produce up to four batches per market day. The woodcutter receives two coins for two timber. The bakery buys fuel at the current quote and produces two loaves. The miller buys grain, the weaver buys yarn, and the smith and sawyers buy timber. Other crafts are single-stage production.
-- A stall can settle a purchase when a stationary resident from a different household is within 3.3 metres. The pedlar sells on consignment and proceeds go to the producer. Transfers happen in the ledger. Goods and coins are not individually animated in transit.
+- Between 7 and 17, the baker and producers take turns carrying bread and craft goods from their workplaces to the square. A buyer aged 16 or older from another household brings the quoted coins. The closest available buyers get priority. Press **2** to watch the meeting point and **B** to see who is on the way.
+- Both residents reach out and swap cargo. At contact the buyer pays the bakery for a meal or the producer for the reserved item. If payment fails, each keeps their own cargo. They walk back to their workplaces. Reloading retains settled sales and cancels unfinished trips. Craft bundles share wrapping models. Production inputs and the nightly bread round still settle through the ledger.
 - A household can buy one additional daytime meal and one consignment per day. At midnight, the original market handles its separate daily bread round, wages, regrowth and demand decay. Purchased craft goods leave the ledger then. Unpurchased goods remain in stock.
 
 Run `npm run test:bacuch` and `npm run test:market` to check routes, character rigs, production, prices, transfers and persistence.

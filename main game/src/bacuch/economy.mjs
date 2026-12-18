@@ -1,3 +1,4 @@
+import {journey,advance} from './journeys.mjs'
 import {createMarket,parseMarket,marketAction,marketPrices,quote} from '../../../shared/legacy/aethelgard/observer/market-economy.ts'
 
 // Local extensions to the My Legacy timber and bread ledger. Each entry is
@@ -50,6 +51,7 @@ export function openEconomy(cast,storage) {
     if(r.ok) {
       market=r.state
       if(action==='next-day') {
+        job=null
         // Purchased supplies leave the public ledger after consumption.
         goods=goods.filter(g=>!g.bought)
         limits={}
@@ -90,7 +92,7 @@ export function openEconomy(cast,storage) {
         market.timberDemand++
         market.trades++
       } else if(input) {
-        const i=goods.findIndex(g=>g.name===input&&!g.bought)
+        const i=goods.findIndex(g=>g.name===input&&!g.bought&&g!==job?.offer.good)
         if(i<0||family(a).coins<goods[i].price) return false
         const [g]=goods.splice(i,1)
         family(a).coins-=g.price
@@ -103,51 +105,72 @@ export function openEconomy(cast,storage) {
     limits[id]=n+1
     return record(text)
   }
-  function sell(seller,buyer) {
+  function offerFor(seller,buyer) {
     const h=family(buyer),id=seller.person.id
-    if(h===family(seller)) return false
+    if(h===family(seller)) return
     const bread=id==='ealdholt-baker'
     const saleKey=(bread?'meal:':'goods:')+h.id
-    if(limits[saleKey]) return false
-    let item,price
+    if(limits[saleKey]) return
     if(bread) {
-      price=marketPrices(market).bread
-      if(market.bakeryBread<1||h.coins<price) return false
+      const price=marketPrices(market).bread
+      if(market.bakeryBread && h.coins>=price) return {item:'bread',price,saleKey}
+      return
+    }
+    const good=goods.find(g=>!g.bought&&g.owner===id)
+    if(!good) return
+    const stock=goods.filter(x=>x.name===good.name&&!x.bought).length
+    const price=quote(good.price,stock,3,0).ask
+    if(h.coins>=price) return {item:good.name,price,good,saleKey}
+  }
+  function sell(seller,buyer,offer=offerFor(seller,buyer)) {
+    if(!offer) return false
+    const h=family(buyer),{item,price,good,saleKey}=offer
+    if(limits[saleKey]||h.coins<price) return false
+    if(good) {
+      if(!goods.includes(good)||good.bought) return false
+      family(seller).coins+=price
+      good.bought=h.id
+    } else {
+      if(!market.bakeryBread) return false
       market.bakeryBread--
       market.bakeryCoins+=price
       market.breadDemand++
       h.meals++
-      item='bread'
-    } else {
-      const g=goods.find(g=>!g.bought&&wallet(g.owner)!==h&&
-        (id==='ealdholt-pedlar'||g.owner===id))
-      if(!g) return false
-      item=g.name
-      const stock=goods.filter(x=>x.name===item&&!x.bought).length
-      price=quote(g.price,stock,3,0).ask
-      if(h.coins<price) return false
-      wallet(g.owner).coins+=price
-      g.bought=h.id
     }
     h.coins-=price
     market.trades++
     limits[saleKey]=1
     return record(buyer.person.label+' bought '+item+' from '+seller.person.label+' · '+price+' coins')
   }
-  // Keep the two participants facing each other for a short exchange.
-  let meeting
+
+  let job,cursor=0
+  const near=a=>Math.hypot(a.stop[0]+102.5,a.stop[1]+280)
+  const sellers=cast.filter(a=>recipes[a.task]||a.person.id==='ealdholt-baker')
+    .sort((a,b)=>Number(b.person.id==='ealdholt-baker')-Number(a.person.id==='ealdholt-baker')||near(a)-near(b))
+  const buyers=cast.filter(a=>a.person.ageYears>=16).sort((a,b)=>near(a)-near(b))
   function present(states,dt) {
-    if(!meeting) return
-    meeting.time-=dt
-    const a=states[meeting.seller.index],b=states[meeting.buyer.index]
-    if(meeting.time<=0 || !a || !b || a.clip===meeting.seller.walk ||
-      b.clip===meeting.buyer.walk || Math.hypot(a.position[0]-b.position[0],a.position[1]-b.position[1])>3.3) {
-      meeting=null
-      return
+    if(!job) return
+    const {seller,buyer,offer}=job
+    if(!states[seller.index]||!states[buyer.index]||
+      advance(job,states,dt,()=>sell(seller,buyer,offer))) job=null
+  }
+  function dispatch(people) {
+    const ready=a=>{
+      const s=people[a.index]?.state
+      return s&&!s.delivery&&s.clip!==a.walk&&Math.hypot(s.position[0]-a.stop[0],s.position[1]-a.stop[1])<.8
     }
-    a.yaw=Math.atan2(b.position[0]-a.position[0],b.position[1]-a.position[1])
-    b.yaw=a.yaw+Math.PI
-    a.clip=b.clip='talk'
+    for(let n=0;n<sellers.length;n++) {
+      const seller=sellers[cursor]
+      cursor=(cursor+1)%sellers.length
+      if(!ready(seller)) continue
+      for(const buyer of buyers) {
+        if(!ready(buyer)) continue
+        const offer=offerFor(seller,buyer)
+        if(!offer) continue
+        job=journey(seller,buyer,offer)
+        return
+      }
+    }
   }
   let lastHour,elapsed=0
   function tick(people,hour,dt) {
@@ -160,19 +183,7 @@ export function openEconomy(cast,storage) {
     elapsed+=dt
     if(elapsed<4) return
     elapsed%=4
-    for(const seller of cast) {
-      if(!['ealdholt-baker','ealdholt-master-weaver','ealdholt-pedlar','ealdholt-flour-seller'].includes(seller.person.id)) continue
-      const s=people[seller.index].state
-      if(!s||s.clip===seller.walk||Math.hypot(s.position[0]-seller.stop[0],s.position[1]-seller.stop[1])>.8) continue
-      for(const buyer of cast) {
-        const b=people[buyer.index].state
-        if(!b||b.clip===buyer.walk||Math.hypot(b.position[0]-s.position[0],b.position[1]-s.position[1])>3.3) continue
-        if(sell(seller,buyer)) {
-          meeting={seller,buyer,time:3}
-          return
-        }
-      }
-    }
+    if(!job && hour>=7 && hour<17) dispatch(people)
   }
-  return {snapshot,act,tick,make,sell,present,get warning(){return warning},prices:()=>marketPrices(market)}
+  return {snapshot,act,tick,make,sell,present,get delivery(){return job},get warning(){return warning},prices:()=>marketPrices(market)}
 }

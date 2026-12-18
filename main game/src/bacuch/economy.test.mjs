@@ -12,6 +12,7 @@ function total({market:m}) {
 }
 function run(e,seconds,dt=1) {
   const states=villageFrame(actors,12,seconds)
+  e.present(states,dt)
   e.tick(states.map((state,i)=>({state,completed:state.clip===actors[i].task,tools:[{}]})),12,dt)
 }
 
@@ -77,19 +78,68 @@ test('A market day with the real roster settles once, persists and rejects stale
   assert.deepEqual(openEconomy(actors,storage).snapshot(),e.snapshot())
 })
 
-test('At the stall, both parties turn to speak only after a settled purchase',()=>{
+test('Goods and payment change hands once at the square, then travel back',()=>{
   const e=openEconomy(actors)
   const seller=find('baker'), buyer=find('healer')
-  const frames=actors.map(()=>({state:null}))
-  for(const a of [seller,buyer]) frames[a.index].state={clip:'idle',position:a.stop}
-  e.tick(frames,12,4)
-  const states=frames.map(x=>x.state)
-  e.present(states,.1)
+  const states=actors.map(()=>null)
+  for(const a of [seller,buyer]) states[a.index]={clip:'idle',position:a.stop}
+  e.tick(states.map(state=>({state})),12,4)
+  const {arrival,offer}=e.delivery
+  const initial=total(e.snapshot())
+  const held=()=>[seller,buyer].map(a=>states[a.index].delivery.item)
+  e.present(states,1)
+  assert.deepEqual(held(),['bread','coins'])
+  assert.equal(states[seller.index].clip,seller.walk)
+  assert.notDeepEqual(states[seller.index].position,seller.stop)
+  e.present(states,arrival+.8)
+  assert.equal(e.snapshot().market.trades,0)
+  assert.equal(states[buyer.index].delivery.reach,1)
+  assert.equal(Math.abs(states[buyer.index].yaw-states[seller.index].yaw),Math.PI)
+  e.present(states,.3)
+  assert.deepEqual(held(),['coins','bread'])
   assert.equal(e.snapshot().market.trades,1)
-  assert.equal(states[buyer.index].clip,'talk')
-  assert.equal(states[seller.index].clip,'talk')
-  assert.equal(states[buyer.index].yaw-states[seller.index].yaw,Math.PI)
-  states[buyer.index].clip='idle'
-  e.present(states,4)
-  assert.equal(states[buyer.index].clip,'idle')
+  assert.equal(e.snapshot().market.households.find(h=>h.id===buyer.person.householdId).coins,16-offer.price)
+  e.present(states,3)
+  assert.deepEqual(held(),['coins','bread'])
+  assert.equal(states[buyer.index].clip,buyer.walk)
+  e.present(states,arrival)
+  assert.equal(e.delivery,null)
+  assert.equal(e.snapshot().market.trades,1)
+  assert.equal(total(e.snapshot()),initial)
+})
+
+test('Yarn in transit cannot be woven or sold twice',()=>{
+  const e=openEconomy(actors),seller=find('smithy-spinner'),buyer=find('healer')
+  assert.ok(e.make(seller))
+  const states=actors.map(()=>null)
+  for(const a of [seller,buyer]) states[a.index]={clip:'idle',position:a.stop}
+  const start=total(e.snapshot())
+  e.tick(states.map(state=>({state})),12,4)
+  assert.equal(e.delivery.offer.item,'yarn')
+  const {arrival}=e.delivery
+  assert.ok(arrival>50)
+  assert.equal(e.make(find('master-weaver')),false)
+  e.present(states,arrival)
+  assert.equal(e.snapshot().market.trades,0)
+  e.present(states,2)
+  assert.equal(e.snapshot().goods[0].bought,buyer.person.householdId)
+  assert.equal(states[buyer.index].delivery.item,'yarn')
+  e.present(states,1)
+  assert.equal(e.snapshot().market.trades,1)
+  assert.equal(total(e.snapshot()),start)
+})
+
+test('Interrupted trip releases its stock without charging either household',()=>{
+  const e=openEconomy(actors),seller=find('smithy-spinner'),buyer=find('healer')
+  assert.ok(e.make(seller))
+  const states=actors.map(()=>null)
+  for(const a of [seller,buyer]) states[a.index]={clip:'idle',position:a.stop}
+  const before=structuredClone(e.snapshot())
+  e.tick(states.map(state=>({state})),12,4)
+  e.present(states,2)
+  states[buyer.index]=null
+  e.present(states,2)
+  assert.equal(e.delivery,null)
+  assert.deepEqual(e.snapshot(),before)
+  assert.ok(e.make(find('master-weaver')))
 })

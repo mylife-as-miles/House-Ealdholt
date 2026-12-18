@@ -65,8 +65,9 @@ export function pose(actor,hour,seconds) {
 
 // Keep neighbours apart where an errand crosses another route. Copy the
 // positions so corrections never move a saved doorway or job site.
-export function villageFrame(actors,hour,seconds,sk) {
+export function villageFrame(actors,hour,seconds,sk,place) {
   const states=actors.map(a=>pose(a,hour,seconds))
+  place?.(states)
   const outside=states.filter(Boolean)
   for(const state of outside) state.position=[...state.position]
   function step(p,x,z) {
@@ -87,8 +88,15 @@ export function villageFrame(actors,hour,seconds,sk) {
       clear=false
       const d=Math.sqrt(d2),push=(.8-d)/2
       const x=d?dx*push/d:push,z=d?dz*push/d:0
-      step(p,p[0]+x,p[1]+z)
-      step(q,q[0]-x,q[1]-z)
+      // Leave the two hand targets fixed. Passers-by step around the pair.
+      if(!outside[i].delivery) {
+        const scale=outside[j].delivery?2:1
+        step(p,p[0]+scale*x,p[1]+scale*z)
+      }
+      if(!outside[j].delivery) {
+        const scale=outside[i].delivery?2:1
+        step(q,q[0]-scale*x,q[1]-scale*z)
+      }
     }
     if(clear) break
   }

@@ -22,7 +22,7 @@ export function ledger(economy) {
     #market-ledger [data-log] p{font-size:13px}
   `
   panel.innerHTML=`<button data-close aria-label="Close market">×</button><small data-day></small>
-    <h2>Village market</h2><section data-stock></section><section><small>TRADE BOOK</small><div data-log></div></section>
+    <h2>Village market</h2><section data-trip hidden></section><section data-stock></section><section><small>TRADE BOOK</small><div data-log></div></section>
     <details><summary>Trade &amp; supplies</summary><p data-pack></p><div data-prices></div><output></output></details>
     <details><summary>Household wallets</summary><div data-homes></div></details>`
   document.head.append(style)
@@ -57,6 +57,12 @@ export function ledger(economy) {
   function refresh() {
     if(panel.hidden) return
     const {market:m,goods,events}=economy.snapshot()
+    const trip=economy.delivery
+    find('trip').hidden=!trip
+    if(trip) {
+      const phase=trip.paid?'Paid':trip.resolved?'Declined':trip.time<trip.arrival?'To market':'Exchanging'
+      find('trip').textContent=phase+" · "+trip.seller.person.label+" → "+trip.buyer.person.label+" · "+trip.offer.item+" · "+trip.offer.price+" coins"
+    }
     const stamp=JSON.stringify([m.day,m.trades,events,goods.length,m.energy,m.coins])
     if(stamp===previous) return
     previous=stamp

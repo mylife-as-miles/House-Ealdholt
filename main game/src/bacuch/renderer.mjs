@@ -1,3 +1,4 @@
+import {cargo} from './cargo.mjs'
 import {equipment} from './equipment.mjs'
 import {AnimationMixer,Matrix4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -75,7 +76,7 @@ function upload(gl,mesh,textures) {
   return {vao,texture,count:geometry.index.count}
 }
 
-function resident(upload,actor,scene,animations,index,equip) {
+function resident(upload,actor,scene,animations,index,equip,carry) {
   const meshes=[]
   scene.traverse(m=>{if(m.isSkinnedMesh) meshes.push(m)})
   const mesh=meshes[0]
@@ -111,10 +112,11 @@ function resident(upload,actor,scene,animations,index,equip) {
         worked%=period
       }
       scene.updateMatrixWorld(true)
-      mesh.skeleton.update()
       const [x,z]=state.position
       model.makeRotationY(state.yaw).setPosition(x,sk.land.height(x,z),z)
-      this.tools=equip(model,state.clip,action.time)
+      if(state.delivery) state.delivery.height=1.18+sk.land.height(-102.5,-280)-model.elements[13]
+      this.tools=state.delivery?carry(scene,model,state.delivery):equip(model,state.clip,action.time)
+      mesh.skeleton.update()
       // Transform bind-space vertices directly into the animated scene.
       for(let i=0;i<mesh.skeleton.bones.length;i++) {
         joint.fromArray(mesh.skeleton.boneMatrices,i*16).multiply(mesh.bindMatrix).transpose()
@@ -133,19 +135,19 @@ export async function install(sk,game,cast,economy,refresh) {
   const {gl}=game.ctx
   const textures=new WeakMap()
   const prepare=mesh=>upload(gl,mesh,textures)
+  const carry=cargo(prepare)
   const kits=await equipment(cast,assets,load,prepare)
-  const people=assets.map(([body,library],i)=>resident(prepare,cast[i],body.scene,library.animations,i,kits[i]))
+  const people=assets.map(([body,library],i)=>resident(prepare,cast[i],body.scene,library.animations,i,kits[i],carry))
   const surface=new sk.Program(gl,vertex,sk.GLSL_PLATES_LIVE+fragment,'Ealdholt clothing')
   const shadow=new sk.Program(gl,vertex,'void main(){}','Ealdholt shadows')
   let lastFrame,lastTime
   function render(frame,vp,program) {
     if(lastFrame!==frame) {
       lastFrame=frame
-      const states=villageFrame(cast,sk.clock.time,frame.time,sk)
       const elapsed=frame.time-lastTime
       lastTime=frame.time
       const dt=elapsed>0 && elapsed<=4 ? elapsed : frame.dt
-      economy.present(states,dt)
+      const states=villageFrame(cast,sk.clock.time,frame.time,sk,s=>economy.present(s,dt))
       people.forEach((person,i)=>person.update({dt},sk,states[i]))
       economy.tick(people,sk.clock.time,dt)
       refresh()
