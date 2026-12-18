@@ -15,7 +15,7 @@
     "test:market": "node --import tsx --test shared/legacy/aethelgard/observer/market-economy.test.ts shared/legacy/aethelgard/observer/market-village.test.ts",
     "build:elderbloom": "npm --prefix \"main game\" run build:house",
     "preview:elderbloom": "npm --prefix \"main game\" run preview:house",
-    "test:bacuch": "node --import tsx --test \"main game/src/bacuch/market.test.mjs\""
+    "test:bacuch": "node --import tsx --test \"main game/src/bacuch/market.test.mjs\" \"main game/src/bacuch/economy.test.mjs\""
   },
   "dependencies": {
     "chess.js": "1.4.0"

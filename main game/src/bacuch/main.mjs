@@ -1,3 +1,5 @@
+import {openEconomy} from './economy.mjs'
+import {ledger} from './ledger.mjs'
 import {EALDHOLT_VILLAGE_POPULATION} from '../../../shared/legacy/aethelgard/characters/village-population.ts'
 import {cast} from './market.mjs'
 import {install} from './renderer.mjs'
@@ -42,7 +44,11 @@ async function start() {
   const game=window.__sk, sk=window.SK
   if(!game.ready) throw Error(game.errors.join('\n'))
   const households=cast(EALDHOLT_VILLAGE_POPULATION)
-  const people=await install(sk,game,households)
+  let storage
+  try {storage=window.localStorage} catch {}
+  const economy=openEconomy(households,storage)
+  const refresh=ledger(economy)
+  const people=await install(sk,game,households,economy,refresh)
   const views=[
     ['Market day',[-106,4.1,-272],[-105.5,1,-283],66],
     ['Bread stall',[-96.4,1.7,-279.85],[-106,1,-283.7],41],
@@ -60,7 +66,7 @@ async function start() {
   })
   game.camera.setShot(Number(game.ctx.params.get('shot')||1)-1)
   residentViews(game,sk,households,people)
-  window.ealdholt={households,people}
+  window.ealdholt={households,people,economy}
 }
 start().catch(error=>{
   console.error(error)

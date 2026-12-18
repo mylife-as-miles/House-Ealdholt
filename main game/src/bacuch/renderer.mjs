@@ -1,3 +1,4 @@
+import {equipment} from './equipment.mjs'
 import {AnimationMixer,Matrix4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {villageFrame} from './market.mjs'
@@ -11,10 +12,17 @@ layout(location=2) in vec2 uv;
 layout(location=3) in vec4 joints;
 layout(location=4) in vec4 weights;
 uniform mat4 vp, model;
+uniform bool rigid;
 uniform vec4 bones[192];
 out vec2 tex;
 out vec3 n;
 void main() {
+  if(rigid) {
+    tex=uv;
+    n=transpose(inverse(mat3(model)))*normal;
+    gl_Position=vp*model*vec4(position,1.0);
+    return;
+  }
   mat3x4 rows = mat3x4(0.0);
   for(int i=0;i<4;i++) {
     int j=int(joints[i])*3;
@@ -38,12 +46,13 @@ void main() {
   sk_plate(s,1.0,0);
 }`
 
-function upload(gl,mesh) {
+function upload(gl,mesh,textures) {
   const vao=gl.createVertexArray()
   gl.bindVertexArray(vao)
   const geometry=mesh.geometry
   for (const [index,key] of ['position','normal','uv','skinIndex','skinWeight'].entries()) {
     const attr=geometry.getAttribute(key)
+    if(!attr && index>=3) continue
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(attr.array),gl.STATIC_DRAW)
     gl.enableVertexAttribArray(index)
@@ -53,7 +62,10 @@ function upload(gl,mesh) {
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(geometry.index.array),gl.STATIC_DRAW)
   gl.bindVertexArray(null)
   gl.bindBuffer(gl.ARRAY_BUFFER,null)
+  const map=mesh.material.map
+  if(textures.has(map)) return {vao,texture:textures.get(map),count:geometry.index.count}
   const texture=gl.createTexture()
+  textures.set(map,texture)
   gl.activeTexture(gl.TEXTURE15)
   gl.bindTexture(gl.TEXTURE_2D,texture)
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
@@ -63,7 +75,7 @@ function upload(gl,mesh) {
   return {vao,texture,count:geometry.index.count}
 }
 
-function resident(gl,actor,scene,animations,index) {
+function resident(upload,actor,scene,animations,index,equip) {
   const meshes=[]
   scene.traverse(m=>{if(m.isSkinnedMesh) meshes.push(m)})
   const mesh=meshes[0]
@@ -77,11 +89,12 @@ function resident(gl,actor,scene,animations,index) {
   }
   const model=new Matrix4(), joint=new Matrix4()
   const bones=new Float32Array(192*4)
-  let current
-  return {parts:meshes.map(m=>upload(gl,m)),model,bones,id:actor.person.id,
+  let current,worked=0
+  return {parts:meshes.map(upload),tools:[],model,bones,id:actor.person.id,
     update(frame,sk,state) {
       this.state=state
-      if (!state) return
+      this.completed=false
+      if (!state) {worked=0;return}
       const action=actions[state.clip]
       if (action!==current) {
         current?.fadeOut(0.22)
@@ -91,10 +104,17 @@ function resident(gl,actor,scene,animations,index) {
         current=action
       }
       mixer.update(frame.dt)
+      worked=state.clip===actor.task ? worked+frame.dt : 0
+      const period=Math.max(4,action.getClip().duration)
+      if(worked>=period) {
+        this.completed=true
+        worked%=period
+      }
       scene.updateMatrixWorld(true)
       mesh.skeleton.update()
       const [x,z]=state.position
       model.makeRotationY(state.yaw).setPosition(x,sk.land.height(x,z),z)
+      this.tools=equip(model,state.clip,action.time)
       // Transform bind-space vertices directly into the animated scene.
       for(let i=0;i<mesh.skeleton.bones.length;i++) {
         joint.fromArray(mesh.skeleton.boneMatrices,i*16).multiply(mesh.bindMatrix).transpose()
@@ -103,7 +123,7 @@ function resident(gl,actor,scene,animations,index) {
     }}
 }
 
-export async function install(sk,game,cast) {
+export async function install(sk,game,cast,economy,refresh) {
   const loader=new GLTFLoader(), files=new Map()
   function load(path) {
     if (!files.has(path)) files.set(path,loader.loadAsync(path))
@@ -111,23 +131,38 @@ export async function install(sk,game,cast) {
   }
   const assets=await Promise.all(cast.map(a=>Promise.all([load(a.model),load(a.library)])))
   const {gl}=game.ctx
-  const people=assets.map(([body,library],i)=>resident(gl,cast[i],body.scene,library.animations,i))
+  const textures=new WeakMap()
+  const prepare=mesh=>upload(gl,mesh,textures)
+  const kits=await equipment(cast,assets,load,prepare)
+  const people=assets.map(([body,library],i)=>resident(prepare,cast[i],body.scene,library.animations,i,kits[i]))
   const surface=new sk.Program(gl,vertex,sk.GLSL_PLATES_LIVE+fragment,'Ealdholt clothing')
   const shadow=new sk.Program(gl,vertex,'void main(){}','Ealdholt shadows')
-  let lastFrame
+  let lastFrame,lastTime
   function render(frame,vp,program) {
     if(lastFrame!==frame) {
       lastFrame=frame
       const states=villageFrame(cast,sk.clock.time,frame.time,sk)
-      people.forEach((person,i)=>person.update(frame,sk,states[i]))
+      const elapsed=frame.time-lastTime
+      lastTime=frame.time
+      const dt=elapsed>0 && elapsed<=4 ? elapsed : frame.dt
+      economy.present(states,dt)
+      people.forEach((person,i)=>person.update({dt},sk,states[i]))
+      economy.tick(people,sk.clock.time,dt)
+      refresh()
     }
     gl.disable(gl.CULL_FACE)
     program.use().set('vp',vp).set('cloth',15)
     gl.activeTexture(gl.TEXTURE15)
     for(const person of people) {
       if(!person.state) continue
-      program.set('model',person.model.elements).set('bones',person.bones)
-      for(const part of person.parts) {
+      program.set('rigid',0).set('model',person.model.elements).set('bones',person.bones)
+      for(const part of person.parts) draw(part)
+      program.set('rigid',1)
+      for(const tool of person.tools) {
+        program.set('model',tool.world.elements)
+        draw(tool)
+      }
+      function draw(part) {
         if(program===surface) gl.bindTexture(gl.TEXTURE_2D,part.texture)
         gl.bindVertexArray(part.vao)
         gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0)

@@ -3,6 +3,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync} from
 import {resolve} from 'node:path'
 import {build} from 'esbuild'
 import {EALDHOLT_VILLAGE_POPULATION} from '../shared/legacy/aethelgard/characters/village-population.ts'
+import {planCrowdProps} from '../shared/legacy/aethelgard/characters/crowd-presentation.ts'
 import {cast} from '../main game/src/bacuch/market.mjs'
 
 const commit = '15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e'
@@ -32,15 +33,31 @@ for (const folder of ['', 'clips/']) {
   for (const name of ['SOURCES.md','CC0-1.0.txt','provenance.json',...(folder ? ['CC-BY-4.0.txt'] : [])])
     cpSync(crowd+'/'+folder+name,out+'/crowd-v1/'+folder+name)
 }
-for (const actor of cast(EALDHOLT_VILLAGE_POPULATION))
-  for (const path of new Set([actor.model,actor.library]))
-    cpSync(crowd+'/../'+path,out+'/'+path)
-for (const actor of cast(EALDHOLT_VILLAGE_POPULATION)) {
-  const set=actor.person.appearance.existingSet
-  if (!set) continue
-  for (const name of ['SOURCES.md','provenance.json','CC-BY-4.0.txt','CC0-1.0.txt'])
-    cpSync(crowd+'/../'+set+'/'+name,out+'/'+set+'/'+name)
+const tools={}
+const files=new Set()
+for(const actor of cast(EALDHOLT_VILLAGE_POPULATION)) {
+  const {person,model,library,walk,task}=actor
+  files.add(model).add(library)
+  const set=person.appearance.existingSet
+  const read=path=>JSON.parse(readFileSync(crowd+'/../'+path,'utf8'))
+  if(set) {
+    for(const name of ['SOURCES.md','provenance.json','CC-BY-4.0.txt','CC0-1.0.txt'])
+      files.add(set+'/'+name)
+    const {propsByClip,props,workstation,propClips}=read(set+'/manifest.json')
+    const file=set+'/'+props.file
+    files.add(file)
+    tools[person.id]={file,propsByClip,workstation,propClips}
+  } else {
+    const {presentation}=read(model.replace('.glb','.json'))
+    const plan=planCrowdProps(presentation,{clips:{idle:'idle',talk:'talk',walk,work:task}})
+    const parts=plan.attachments.map(p=>({...p,file:presentation.kits[p.kit]}))
+    for(const part of parts) files.add(part.file)
+    tools[person.id]={parts,visible:{idle:plan.visible.idle,talk:plan.visible.talk,[walk]:plan.visible.walk,[task]:plan.visible.work}}
+  }
 }
+for(const path of files) cpSync(crowd+'/../'+path,out+'/'+path)
+writeFileSync(out+'/tools.json',JSON.stringify(tools))
+cpSync('third_party/copper-acorn',out+'/copper-acorn',{recursive:true})
 cpSync(source+'/tools/trees/LICENSE-ProcThreeTree.txt',out+'/LICENSE-ProcThreeTree.txt')
 cpSync('LICENSE',out+'/House-Ealdholt-LICENSE')
 cpSync('main game/node_modules/three/LICENSE',out+'/Three-LICENSE')

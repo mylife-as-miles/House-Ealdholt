@@ -24,7 +24,22 @@ The original roster supplies identities, family ties, roles, body models and mot
 
 The 25 families use 20 buildings, including the mill, guardhouse and smithy. Five entrances serve two households apiece. The assignments and footpaths in `main game/src/bacuch/sites.json` are keyed by resident ID. Each path starts near its building door and ends at an individual work, care or play position. The routes were computed on a half-metre grid from the pinned terrain, river, slope and collision queries with lower costs along roads. Retest them if the world changes. A local separation pass handles pedestrians crossing one another.
 
-This branch simulates outdoor life. Homes are represented by entrances. Residents leave the scene indoors. Work gestures do not implement tool use, production, trading or a saved economy. The Bacúch schedule is independent of the legacy save system and building emergencies. Existing saves remain untouched.
+This branch simulates outdoor life. Homes are represented by entrances. Residents leave the scene indoors. The Bacúch schedule is independent of the legacy save system and building emergencies. Existing saves remain untouched.
+
+## Tools and local market
+
+Press **B** or select **Market** to open the trade book, supplies and household wallets. **R** visits residents. The browser stores this local market under `house-ealdholt.bacuch.market.v1`. The ledger is separate from Crownfall saves and makes no wallet calls. Use one active tab per village. The build includes the Copper Acorn notices for the pricing code.
+
+The original My Legacy practice market supplies the price curve, timber and bread stalls, player inventory, energy, forest, 25 household wallets and daily settlement. The automatic day changes with the village clock. A fixed hour still allows activity but freezes the daily reset. The timber donation button adds to local reserves only. It does not start a building repair.
+
+The Bacúch adaptation adds the following rules.
+
+- Workers use the published equipment for their selected motion. The 96 crowd actors share prop kits. The four smithy actors use their own tools and workstation files. Some motions, including prayer and play, need no prop.
+- An equipped worker earns output after at least four seconds and one work cycle. A worker can produce up to four batches per market day. The woodcutter receives two coins for two timber. The bakery buys fuel at the current quote and produces two loaves. The miller buys grain, the weaver buys yarn, and the smith and sawyers buy timber. Other crafts are single-stage production.
+- A stall can settle a purchase when a stationary resident from a different household is within 3.3 metres. The pedlar sells on consignment and proceeds go to the producer. Transfers happen in the ledger. Goods and coins are not individually animated in transit.
+- A household can buy one additional daytime meal and one consignment per day. At midnight, the original market handles its separate daily bread round, wages, regrowth and demand decay. Purchased craft goods leave the ledger then. Unpurchased goods remain in stock.
+
+Run `npm run test:bacuch` and `npm run test:market` to check routes, character rigs, production, prices, transfers and persistence.
 
 The output is in `dist/bacuch`. Retain its licences, credits and crowd provenance when distributing it. Bacúch code is MIT © 2026 Simon8425. Valley data credits include ÚGKK SR DMR 5.0, Copernicus DEM GLO-30 and ESA WorldCover 2021. The [upstream credits](https://github.com/Simon8425/Bacuch-1565/blob/15221dc8ffd30ed21bf2b6bfddfe6e54f8ec616e/CREDITS.md) and third-party notices cover other materials. The upstream release omits the licensed young beech scans.
 
