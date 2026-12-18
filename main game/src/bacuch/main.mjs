@@ -44,9 +44,9 @@ async function start() {
   const households=cast(EALDHOLT_VILLAGE_POPULATION)
   const people=await install(sk,game,households)
   const views=[
-    ['Market day',[-104,1.65,-276.8],[-105,1,-284],53],
-    ['Bread stall',[-98.6,1.55,-281.6],[-102.4,1.25,-283.9],46],
-    ['Cloth merchants',[-111,1.6,-281.3],[-107.4,1.1,-284.8],45]
+    ['Market day',[-106,4.1,-272],[-105.5,1,-283],66],
+    ['Bread stall',[-96.4,1.7,-279.85],[-106,1,-283.7],41],
+    ['Cloth merchants',[-104.8,1.58,-283.9],[-107.65,1.14,-284.45],55]
   ]
   views.forEach(([name,pos,target,fov],i)=>{
     Object.assign(sk.SHOTS[i],{name,pos,target,fov})
